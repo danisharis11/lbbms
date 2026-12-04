@@ -31,9 +31,14 @@ interface MemberNavbarProps {
 }
 
 const NAV_ITEMS = [
-  { href: "/catalog", label: "Book Catalog", Icon: BooksIcon },
-  { href: "/my-borrowings", label: "My Borrowings & Fines", Icon: BookOpenUserIcon },
-  { href: "/profile", label: "Profile", Icon: UserCircleIcon },
+  { href: "/catalog", label: "Book Catalog", shortLabel: "Catalog", Icon: BooksIcon },
+  {
+    href: "/my-borrowings",
+    label: "My Borrowings & Fines",
+    shortLabel: "Borrowings",
+    Icon: BookOpenUserIcon,
+  },
+  { href: "/profile", label: "Profile", shortLabel: "Profile", Icon: UserCircleIcon },
 ]
 
 function getInitials(name: string): string {
@@ -166,7 +171,7 @@ export function MemberNavbar({ user }: MemberNavbarProps) {
 
       {/* Compact Mobile Navigation Row */}
       <nav className="flex border-t bg-card px-2 py-1 md:hidden">
-        {NAV_ITEMS.map(({ href, label, Icon }) => {
+        {NAV_ITEMS.map(({ href, shortLabel, Icon }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`)
           return (
             <Link
@@ -178,7 +183,7 @@ export function MemberNavbar({ user }: MemberNavbarProps) {
               )}
             >
               <Icon className="size-3.5" weight={active ? "fill" : "regular"} />
-              <span>{label.split(" ")[0]}</span>
+              <span>{shortLabel}</span>
             </Link>
           )
         })}

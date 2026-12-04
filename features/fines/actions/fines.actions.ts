@@ -1,15 +1,15 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { mapDatabaseError } from "@/dal/errors"
+import { mapDatabaseError } from "@/db/errors"
 import { actionErr, actionOk, type ActionResult } from "@/lib/action-result"
 import { sendFineNotificationEmail } from "@/lib/email"
-import { getSession } from "@/features/auth/dal/session"
+import { getSession } from "@/features/auth/session"
 import {
   getActiveOverdueLoanByDetailId,
   getFineById,
   settleFinePaymentTransaction,
-} from "@/features/fines/dal/fines.queries"
+} from "@/features/fines/queries/fines.queries"
 
 function revalidateFinePaths() {
   revalidatePath("/admin")
@@ -26,6 +26,9 @@ export async function settleFinePaymentAction(
   const session = await getSession()
   if (!session || session.role !== "Admin") {
     return actionErr("Administrator privileges are required.")
+  }
+  if (!Number.isInteger(fineId) || fineId <= 0) {
+    return actionErr("Invalid fine ID.")
   }
 
   try {
@@ -49,6 +52,9 @@ export async function sendFineNoticeAction(
   const session = await getSession()
   if (!session || session.role !== "Admin") {
     return actionErr("Administrator privileges are required.")
+  }
+  if (!Number.isInteger(fineId) || fineId <= 0) {
+    return actionErr("Invalid fine ID.")
   }
 
   try {
@@ -85,6 +91,9 @@ export async function sendOverdueReminderAction(
   const session = await getSession()
   if (!session || session.role !== "Admin") {
     return actionErr("Administrator privileges are required.")
+  }
+  if (!Number.isInteger(detailId) || detailId <= 0) {
+    return actionErr("Invalid borrowing detail ID.")
   }
 
   try {

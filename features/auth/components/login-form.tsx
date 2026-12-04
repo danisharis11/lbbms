@@ -24,7 +24,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
 
 const DEMO_ACCOUNTS = [
@@ -37,7 +36,11 @@ const DEMO_ACCOUNTS = [
   },
 ] as const
 
-export function LoginForm() {
+interface LoginFormProps {
+  nextPath?: string
+}
+
+export function LoginForm({ nextPath }: LoginFormProps) {
   const router = useRouter()
   const [email, setEmail] = React.useState("")
   const [password, setPassword] = React.useState("")
@@ -45,22 +48,32 @@ export function LoginForm() {
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[]>>({})
   const [pending, setPending] = React.useState(false)
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
     setError(null)
     setFieldErrors({})
     setPending(true)
 
     try {
-      const res = await loginAction({ email, password })
-      if (!res.ok) {
-        setError(res.error)
-        if (res.fieldErrors) setFieldErrors(res.fieldErrors)
+      const result = await loginAction({ email, password })
+      if (!result.ok) {
+        setError(result.error)
+        if (result.fieldErrors) setFieldErrors(result.fieldErrors)
         return
       }
-      toast.success(res.message ?? "Signed in successfully.")
-      router.push(res.data.redirectTo)
+      toast.success(result.message ?? "Signed in successfully.")
+      const isAdminAccount = result.data.redirectTo === "/admin"
+      const targetPath =
+        nextPath &&
+        nextPath.startsWith("/") &&
+        !nextPath.startsWith("//") &&
+        (!nextPath.startsWith("/admin") || isAdminAccount)
+          ? nextPath
+          : result.data.redirectTo
+      router.push(targetPath)
       router.refresh()
+    } catch {
+      setError("Unable to sign in right now. Please try again.")
     } finally {
       setPending(false)
     }
@@ -180,7 +193,6 @@ export function LoginForm() {
           ))}
         </CardContent>
       </Card>
-      <Separator className="sr-only" />
     </div>
   )
 }

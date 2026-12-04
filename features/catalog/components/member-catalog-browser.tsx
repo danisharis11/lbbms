@@ -79,28 +79,33 @@ export function MemberCatalogBrowser({
   const [availabilityFilter, setAvailabilityFilter] = React.useState("all")
   const [cart, setCart] = React.useState<CartCopy[]>([])
   const [cartOpen, setCartOpen] = React.useState(false)
-  const [inspectBook, setInspectBook] = React.useState<CatalogBookItem | null>(null)
+  const [inspectBookId, setInspectBookId] = React.useState<number | null>(null)
   const [submitting, setSubmitting] = React.useState(false)
+
+  const inspectBook = React.useMemo(
+    () => books.find((book) => book.bookId === inspectBookId) ?? null,
+    [books, inspectBookId]
+  )
 
   const maxAddable = eligibility.isBlocked ? 0 : eligibility.remainingQuota
 
   const filteredBooks = React.useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return books.filter((b) => {
-      const matchCat =
-        categoryFilter === "all" || String(b.categoryId) === categoryFilter
-      const matchAvail =
+    const searchQuery = search.trim().toLowerCase()
+    return books.filter((book) => {
+      const matchCategory =
+        categoryFilter === "all" || String(book.categoryId) === categoryFilter
+      const matchAvailability =
         availabilityFilter === "all" ||
-        (availabilityFilter === "available" && b.availableCopies > 0) ||
-        (availabilityFilter === "borrowed" && b.availableCopies === 0)
+        (availabilityFilter === "available" && book.availableCopies > 0) ||
+        (availabilityFilter === "borrowed" && book.availableCopies === 0)
       const matchQuery =
-        !q ||
-        b.title.toLowerCase().includes(q) ||
-        b.author.toLowerCase().includes(q) ||
-        b.isbn.toLowerCase().includes(q) ||
-        b.publisher.toLowerCase().includes(q) ||
-        b.categoryName.toLowerCase().includes(q)
-      return matchCat && matchAvail && matchQuery
+        !searchQuery ||
+        book.title.toLowerCase().includes(searchQuery) ||
+        book.author.toLowerCase().includes(searchQuery) ||
+        book.isbn.toLowerCase().includes(searchQuery) ||
+        book.publisher.toLowerCase().includes(searchQuery) ||
+        book.categoryName.toLowerCase().includes(searchQuery)
+      return matchCategory && matchAvailability && matchQuery
     })
   }, [books, search, categoryFilter, availabilityFilter])
 
@@ -125,14 +130,14 @@ export function MemberCatalogBrowser({
 
     const availableCopy = specificCopyId
       ? book.copies.find(
-          (c) =>
-            c.copyId === specificCopyId &&
-            c.availabilityStatus === "Available" &&
-            !cartCopyIds.has(c.copyId)
+          (copy) =>
+            copy.copyId === specificCopyId &&
+            copy.availabilityStatus === "Available" &&
+            !cartCopyIds.has(copy.copyId)
         )
       : book.copies.find(
-          (c) =>
-            c.availabilityStatus === "Available" && !cartCopyIds.has(c.copyId)
+          (copy) =>
+            copy.availabilityStatus === "Available" && !cartCopyIds.has(copy.copyId)
         )
 
     if (!availableCopy) {
@@ -162,18 +167,20 @@ export function MemberCatalogBrowser({
     if (cart.length === 0) return
     setSubmitting(true)
     try {
-      const res = await submitBorrowingRequestAction({
-        copyIds: cart.map((c) => c.copyId),
+      const result = await submitBorrowingRequestAction({
+        copyIds: cart.map((item) => item.copyId),
       })
-      if (!res.ok) {
-        toast.error(res.error)
+      if (!result.ok) {
+        toast.error(result.error)
         return
       }
-      toast.success(res.message ?? "Borrowing request submitted!")
+      toast.success(result.message ?? "Borrowing request submitted!")
       setCart([])
       setCartOpen(false)
       router.push("/my-borrowings")
       router.refresh()
+    } catch {
+      toast.error("Unable to submit borrowing request. Please try again.")
     } finally {
       setSubmitting(false)
     }
@@ -294,8 +301,8 @@ export function MemberCatalogBrowser({
         </div>
 
         {/* Search & Faceted Filters */}
-        <div className="mt-5 grid gap-2.5 sm:grid-cols-[1fr_200px_170px]">
-          <div className="relative">
+        <div className="mt-5 grid gap-2.5 sm:grid-cols-2 md:grid-cols-[1fr_200px_170px]">
+          <div className="relative min-w-0 sm:col-span-2 md:col-span-1">
             <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search title, author, publisher, or ISBN..."
@@ -307,21 +314,22 @@ export function MemberCatalogBrowser({
 
           <Select
             value={categoryFilter}
-            onValueChange={(v) => setCategoryFilter(v ?? "all")}
+            onValueChange={(value) => setCategoryFilter(value ?? "all")}
           >
-            <SelectTrigger className="h-9 w-full">
+            <SelectTrigger className="w-full data-[size=default]:h-9">
               <SelectValue>
                 {categoryFilter === "all"
                   ? "All Categories"
-                  : (categories.find((c) => String(c.categoryId) === categoryFilter)
-                      ?.categoryName ?? "All Categories")}
+                  : (categories.find(
+                      (category) => String(category.categoryId) === categoryFilter
+                    )?.categoryName ?? "All Categories")}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Categories</SelectItem>
-              {categories.map((cat) => (
-                <SelectItem key={cat.categoryId} value={String(cat.categoryId)}>
-                  {cat.categoryName} ({cat.bookCount})
+              {categories.map((category) => (
+                <SelectItem key={category.categoryId} value={String(category.categoryId)}>
+                  {category.categoryName} ({category.bookCount})
                 </SelectItem>
               ))}
             </SelectContent>
@@ -329,9 +337,9 @@ export function MemberCatalogBrowser({
 
           <Select
             value={availabilityFilter}
-            onValueChange={(v) => setAvailabilityFilter(v ?? "all")}
+            onValueChange={(value) => setAvailabilityFilter(value ?? "all")}
           >
-            <SelectTrigger className="h-9 w-full">
+            <SelectTrigger className="w-full data-[size=default]:h-9">
               <SelectValue>
                 {availabilityFilter === "available"
                   ? "Available Only"
@@ -396,10 +404,10 @@ export function MemberCatalogBrowser({
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredBooks.map((book) => {
-            const inCartForBook = cart.filter((c) => c.bookId === book.bookId)
+            const inCartForBook = cart.filter((item) => item.bookId === book.bookId)
             const remainingAvailForBook = book.copies.filter(
-              (c) =>
-                c.availabilityStatus === "Available" && !cartCopyIds.has(c.copyId)
+              (copy) =>
+                copy.availabilityStatus === "Available" && !cartCopyIds.has(copy.copyId)
             )
             const canAdd =
               remainingAvailForBook.length > 0 &&
@@ -442,19 +450,19 @@ export function MemberCatalogBrowser({
                   </CardContent>
                 </div>
 
-                <CardFooter className="gap-2 bg-transparent">
+                <CardFooter className="flex-wrap gap-2 bg-transparent">
                   <Button
                     size="sm"
                     variant="outline"
                     className="shrink-0"
-                    onClick={() => setInspectBook(book)}
+                    onClick={() => setInspectBookId(book.bookId)}
                   >
                     <InfoIcon className="size-3.5" />
                     Copies
                   </Button>
                   <Button
                     size="sm"
-                    className="flex-1"
+                    className="min-w-28 flex-1"
                     disabled={!canAdd}
                     onClick={() => handleAddCopy(book)}
                   >
@@ -476,7 +484,7 @@ export function MemberCatalogBrowser({
       <Dialog
         open={Boolean(inspectBook)}
         onOpenChange={(open) => {
-          if (!open) setInspectBook(null)
+          if (!open) setInspectBookId(null)
         }}
       >
         <DialogContent className="sm:max-w-md">

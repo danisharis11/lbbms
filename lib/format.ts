@@ -4,8 +4,8 @@ export const STANDARD_BORROWING_DAYS = 14
 export const MAX_EXTENSION_DAYS = 7
 
 export function formatRM(amount: number | string | null | undefined): string {
-  const num = Number(amount ?? 0)
-  return `RM ${Number.isFinite(num) ? num.toFixed(2) : "0.00"}`
+  const numericAmount = Number(amount ?? 0)
+  return `RM ${Number.isFinite(numericAmount) ? numericAmount.toFixed(2) : "0.00"}`
 }
 
 export function formatDateMY(dateStr: string | null | undefined): string {
@@ -31,20 +31,20 @@ export function getTodayISO(): string {
 }
 
 export function addDaysISO(dateISO: string, days: number): string {
-  const [y, m, d] = dateISO.slice(0, 10).split("-").map(Number)
-  const dt = new Date(Date.UTC(y, m - 1, d + days))
-  const year = dt.getUTCFullYear()
-  const month = String(dt.getUTCMonth() + 1).padStart(2, "0")
-  const day = String(dt.getUTCDate()).padStart(2, "0")
+  const [inputYear, inputMonth, inputDay] = dateISO.slice(0, 10).split("-").map(Number)
+  const targetDate = new Date(Date.UTC(inputYear, inputMonth - 1, inputDay + days))
+  const year = targetDate.getUTCFullYear()
+  const month = String(targetDate.getUTCMonth() + 1).padStart(2, "0")
+  const day = String(targetDate.getUTCDate()).padStart(2, "0")
   return `${year}-${month}-${day}`
 }
 
 export function diffDaysISO(laterISO: string, earlierISO: string): number {
-  const [y1, m1, d1] = laterISO.slice(0, 10).split("-").map(Number)
-  const [y2, m2, d2] = earlierISO.slice(0, 10).split("-").map(Number)
-  const t1 = Date.UTC(y1, m1 - 1, d1)
-  const t2 = Date.UTC(y2, m2 - 1, d2)
-  return Math.floor((t1 - t2) / (1000 * 60 * 60 * 24))
+  const [laterYear, laterMonth, laterDay] = laterISO.slice(0, 10).split("-").map(Number)
+  const [earlierYear, earlierMonth, earlierDay] = earlierISO.slice(0, 10).split("-").map(Number)
+  const laterTimestamp = Date.UTC(laterYear, laterMonth - 1, laterDay)
+  const earlierTimestamp = Date.UTC(earlierYear, earlierMonth - 1, earlierDay)
+  return Math.floor((laterTimestamp - earlierTimestamp) / (1000 * 60 * 60 * 24))
 }
 
 export function calculateOverdueDays(

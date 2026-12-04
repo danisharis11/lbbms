@@ -37,22 +37,24 @@ export function RegisterForm() {
     setForm((prev) => ({ ...prev, [key]: value }))
   }
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
     setError(null)
     setFieldErrors({})
     setPending(true)
 
     try {
-      const res = await registerAction(form)
-      if (!res.ok) {
-        setError(res.error)
-        if (res.fieldErrors) setFieldErrors(res.fieldErrors)
+      const result = await registerAction(form)
+      if (!result.ok) {
+        setError(result.error)
+        if (result.fieldErrors) setFieldErrors(result.fieldErrors)
         return
       }
-      toast.success(res.message ?? "Registration complete.")
-      router.push(res.data.redirectTo)
+      toast.success(result.message ?? "Registration complete.")
+      router.push(result.data.redirectTo)
       router.refresh()
+    } catch {
+      setError("Unable to register account right now. Please try again.")
     } finally {
       setPending(false)
     }

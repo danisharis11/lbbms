@@ -53,7 +53,7 @@ export function AdminReportsView({ data }: AdminReportsViewProps) {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight">Summary Reports</h1>
           <p className="text-sm text-muted-foreground">
             Module 5 live SQL summary reports covering active loans, pending requests, overdue
@@ -64,7 +64,7 @@ export function AdminReportsView({ data }: AdminReportsViewProps) {
           type="button"
           variant="outline"
           size="sm"
-          className="print:hidden"
+          className="shrink-0 self-start print:hidden sm:self-auto"
           onClick={() => window.print()}
         >
           <PrinterIcon className="size-4" />
@@ -124,7 +124,7 @@ export function AdminReportsView({ data }: AdminReportsViewProps) {
       </div>
 
       <Tabs defaultValue="active" className="space-y-4">
-        <TabsList className="flex flex-wrap">
+        <TabsList className="flex flex-wrap group-data-horizontal/tabs:h-auto">
           <TabsTrigger value="active">
             Active Borrowings ({activeBorrowedCopies.length})
           </TabsTrigger>
@@ -167,15 +167,20 @@ export function AdminReportsView({ data }: AdminReportsViewProps) {
                       <TableCell className="font-mono text-xs">
                         #{item.borrowingId} · Copy #{item.copyId}
                       </TableCell>
-                      <TableCell>
-                        <div className="font-medium">{item.bookTitle}</div>
+                      <TableCell className="min-w-44 max-w-64 whitespace-normal">
+                        <div className="line-clamp-2 leading-snug font-medium" title={item.bookTitle}>
+                          {item.bookTitle}
+                        </div>
                         <div className="text-[11px] text-muted-foreground">
                           {item.categoryName} · {item.isbn}
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <div className="font-medium">{item.memberName}</div>
-                        <div className="font-mono text-[11px] text-muted-foreground">
+                      <TableCell className="min-w-36 max-w-48 whitespace-normal">
+                        <div className="leading-snug font-medium break-words">{item.memberName}</div>
+                        <div
+                          className="truncate font-mono text-[11px] text-muted-foreground"
+                          title={item.memberEmail}
+                        >
                           {item.memberEmail}
                         </div>
                       </TableCell>
@@ -216,7 +221,7 @@ export function AdminReportsView({ data }: AdminReportsViewProps) {
                 description="All borrowing applications have been processed."
               />
             ) : (
-              <div className="overflow-x-auto border bg-card">
+              <div className="overflow-x-auto rounded-xl border bg-card">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -233,9 +238,12 @@ export function AdminReportsView({ data }: AdminReportsViewProps) {
                         <TableCell className="font-mono text-xs font-medium">
                           #BRW-{item.borrowingId}
                         </TableCell>
-                        <TableCell>
-                          <div className="font-medium">{item.memberName}</div>
-                          <div className="font-mono text-[11px] text-muted-foreground">
+                        <TableCell className="min-w-36 max-w-48 whitespace-normal">
+                          <div className="leading-snug font-medium break-words">{item.memberName}</div>
+                          <div
+                            className="truncate font-mono text-[11px] text-muted-foreground"
+                            title={item.memberEmail}
+                          >
                             {item.memberEmail}
                           </div>
                         </TableCell>
@@ -243,7 +251,7 @@ export function AdminReportsView({ data }: AdminReportsViewProps) {
                           {formatDateMY(item.requestDate)}
                         </TableCell>
                         <TableCell className="font-mono text-xs">{item.copyCount}</TableCell>
-                        <TableCell className="max-w-md text-xs text-muted-foreground">
+                        <TableCell className="min-w-48 max-w-md whitespace-normal text-xs leading-snug text-muted-foreground">
                           {item.bookTitles}
                         </TableCell>
                       </TableRow>
@@ -265,7 +273,7 @@ export function AdminReportsView({ data }: AdminReportsViewProps) {
                 description="All extension requests have been processed."
               />
             ) : (
-              <div className="overflow-x-auto border bg-card">
+              <div className="overflow-x-auto rounded-xl border bg-card">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -282,14 +290,19 @@ export function AdminReportsView({ data }: AdminReportsViewProps) {
                         <TableCell className="font-mono text-xs font-medium">
                           #EXT-{ext.extensionId}
                         </TableCell>
-                        <TableCell>
-                          <div className="font-medium">{ext.memberName}</div>
-                          <div className="font-mono text-[11px] text-muted-foreground">
+                        <TableCell className="min-w-36 max-w-48 whitespace-normal">
+                          <div className="leading-snug font-medium break-words">{ext.memberName}</div>
+                          <div
+                            className="truncate font-mono text-[11px] text-muted-foreground"
+                            title={ext.memberEmail}
+                          >
                             {ext.memberEmail}
                           </div>
                         </TableCell>
-                        <TableCell>
-                          <div className="font-medium">{ext.bookTitle}</div>
+                        <TableCell className="min-w-44 max-w-64 whitespace-normal">
+                          <div className="line-clamp-2 leading-snug font-medium" title={ext.bookTitle}>
+                            {ext.bookTitle}
+                          </div>
                           <div className="font-mono text-[11px] text-muted-foreground">
                             Copy #{ext.copyId}
                           </div>
@@ -336,16 +349,24 @@ export function AdminReportsView({ data }: AdminReportsViewProps) {
                       <TableCell className="font-mono text-xs">
                         #{item.borrowingId} · Copy #{item.copyId}
                       </TableCell>
-                      <TableCell>
-                        <div className="font-medium">{item.bookTitle}</div>
+                      <TableCell className="min-w-44 max-w-60 whitespace-normal">
+                        <div className="line-clamp-2 leading-snug font-medium" title={item.bookTitle}>
+                          {item.bookTitle}
+                        </div>
                         <div className="font-mono text-[11px] text-muted-foreground">
                           {item.isbn}
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <div className="font-medium">{item.memberName}</div>
+                      <TableCell className="min-w-36 max-w-52 whitespace-normal">
+                        <div className="leading-snug font-medium break-words">{item.memberName}</div>
+                        <div
+                          className="truncate font-mono text-[11px] text-muted-foreground"
+                          title={item.memberEmail}
+                        >
+                          {item.memberEmail}
+                        </div>
                         <div className="font-mono text-[11px] text-muted-foreground">
-                          {item.memberEmail} · {item.memberContact}
+                          {item.memberContact}
                         </div>
                       </TableCell>
                       <TableCell className="text-xs font-medium tabular-nums text-destructive">
@@ -395,14 +416,19 @@ export function AdminReportsView({ data }: AdminReportsViewProps) {
                       <TableCell className="font-mono text-xs font-medium">
                         #F-{fine.fineId}
                       </TableCell>
-                      <TableCell>
-                        <div className="font-medium">{fine.memberName}</div>
-                        <div className="font-mono text-[11px] text-muted-foreground">
+                      <TableCell className="min-w-36 max-w-48 whitespace-normal">
+                        <div className="leading-snug font-medium break-words">{fine.memberName}</div>
+                        <div
+                          className="truncate font-mono text-[11px] text-muted-foreground"
+                          title={fine.memberEmail}
+                        >
                           {fine.memberEmail}
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <div className="font-medium">{fine.bookTitle}</div>
+                      <TableCell className="min-w-44 max-w-60 whitespace-normal">
+                        <div className="line-clamp-2 leading-snug font-medium" title={fine.bookTitle}>
+                          {fine.bookTitle}
+                        </div>
                         <div className="font-mono text-[11px] text-muted-foreground">
                           Copy #{fine.copyId} · {fine.overdueDays}d overdue
                         </div>
@@ -442,7 +468,7 @@ export function AdminReportsView({ data }: AdminReportsViewProps) {
                     <TableHead className="text-right">Total Copies</TableHead>
                     <TableHead className="text-right">Available</TableHead>
                     <TableHead className="text-right">Borrowed</TableHead>
-                    <TableHead className="w-56">Circulation Utilization</TableHead>
+                    <TableHead className="w-44">Circulation Utilization</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -453,7 +479,9 @@ export function AdminReportsView({ data }: AdminReportsViewProps) {
                         : 0
                     return (
                       <TableRow key={cat.categoryId}>
-                        <TableCell className="font-medium">{cat.categoryName}</TableCell>
+                        <TableCell className="min-w-36 whitespace-normal font-medium">
+                          {cat.categoryName}
+                        </TableCell>
                         <TableCell className="text-right font-mono text-xs tabular-nums">
                           {cat.titleCount}
                         </TableCell>

@@ -7,7 +7,7 @@ const PROTECTED_PREFIXES = ["/catalog", "/my-borrowings", "/profile", "/admin"]
 /**
  * Next.js 16 Proxy boundary — optimistic cookie presence redirects ONLY.
  * Real JWT signature verification and Role-Based Access Control (RBAC)
- * are enforced in server layouts, DAL queries, and every Server Action.
+ * are enforced in server layouts, database queries, and every Server Action.
  */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl

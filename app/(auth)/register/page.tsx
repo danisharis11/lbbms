@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation"
-import { getSession } from "@/features/auth/dal/session"
+import { getSession } from "@/features/auth/session"
 import { RegisterForm } from "@/features/auth/components/register-form"
 
 export default async function RegisterPage() {

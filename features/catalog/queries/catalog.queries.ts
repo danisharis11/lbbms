@@ -1,6 +1,6 @@
 import "server-only"
-import type { ResultSetHeader, RowDataPacket } from "mysql2"
-import { db, withTransaction } from "@/dal/db"
+import type { ResultSetHeader, RowDataPacket } from "mysql2/promise"
+import { db, withTransaction } from "@/db/db"
 import type {
   BookCopyItem,
   CatalogBookItem,
@@ -32,18 +32,18 @@ interface CopyRow extends RowDataPacket {
 
 export async function getCategoriesWithCounts(): Promise<CategoryItem[]> {
   const [rows] = await db.execute<CategoryRow[]>(
-    `SELECT c.Category_ID,
-            c.Category_Name,
-            COUNT(b.Book_ID) AS Book_Count
-       FROM CATEGORY c
-       LEFT JOIN BOOK b ON b.Category_ID = c.Category_ID
-      GROUP BY c.Category_ID, c.Category_Name
-      ORDER BY c.Category_Name ASC`
+    `SELECT CATEGORY.Category_ID,
+            CATEGORY.Category_Name,
+            COUNT(BOOK.Book_ID) AS Book_Count
+       FROM CATEGORY
+       LEFT JOIN BOOK ON BOOK.Category_ID = CATEGORY.Category_ID
+      GROUP BY CATEGORY.Category_ID, CATEGORY.Category_Name
+      ORDER BY CATEGORY.Category_Name ASC`
   )
-  return rows.map((r) => ({
-    categoryId: r.Category_ID,
-    categoryName: r.Category_Name,
-    bookCount: Number(r.Book_Count ?? 0),
+  return rows.map((row) => ({
+    categoryId: row.Category_ID,
+    categoryName: row.Category_Name,
+    bookCount: Number(row.Book_Count ?? 0),
   }))
 }
 
@@ -57,23 +57,31 @@ export async function getCatalogBooks(filters?: {
 
   if (filters?.query && filters.query.trim().length > 0) {
     const like = `%${filters.query.trim()}%`
-    conditions.push("(b.Title LIKE ? OR b.Author LIKE ? OR b.ISBN LIKE ? OR b.Publisher LIKE ?)")
+    conditions.push(
+      "(BOOK.Title LIKE ? OR BOOK.Author LIKE ? OR BOOK.ISBN LIKE ? OR BOOK.Publisher LIKE ?)"
+    )
     params.push(like, like, like, like)
   }
 
   if (filters?.categoryId && filters.categoryId > 0) {
-    conditions.push("b.Category_ID = ?")
+    conditions.push("BOOK.Category_ID = ?")
     params.push(filters.categoryId)
   }
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : ""
 
   const [books] = await db.execute<BookRow[]>(
-    `SELECT b.Book_ID, b.Category_ID, c.Category_Name, b.Title, b.Author, b.Publisher, b.ISBN
-       FROM BOOK b
-      INNER JOIN CATEGORY c ON b.Category_ID = c.Category_ID
+    `SELECT BOOK.Book_ID,
+            BOOK.Category_ID,
+            CATEGORY.Category_Name,
+            BOOK.Title,
+            BOOK.Author,
+            BOOK.Publisher,
+            BOOK.ISBN
+       FROM BOOK
+      INNER JOIN CATEGORY ON BOOK.Category_ID = CATEGORY.Category_ID
        ${whereClause}
-      ORDER BY b.Title ASC`,
+      ORDER BY BOOK.Title ASC`,
     params
   )
 
@@ -96,19 +104,19 @@ export async function getCatalogBooks(filters?: {
     copiesByBook.set(copy.Book_ID, list)
   }
 
-  let items: CatalogBookItem[] = books.map((b) => {
-    const bookCopies = copiesByBook.get(b.Book_ID) ?? []
+  let items: CatalogBookItem[] = books.map((book) => {
+    const bookCopies = copiesByBook.get(book.Book_ID) ?? []
     const availableCopies = bookCopies.filter(
-      (c) => c.availabilityStatus === "Available"
+      (copy) => copy.availabilityStatus === "Available"
     ).length
     return {
-      bookId: b.Book_ID,
-      categoryId: b.Category_ID,
-      categoryName: b.Category_Name,
-      title: b.Title,
-      author: b.Author,
-      publisher: b.Publisher,
-      isbn: b.ISBN,
+      bookId: book.Book_ID,
+      categoryId: book.Category_ID,
+      categoryName: book.Category_Name,
+      title: book.Title,
+      author: book.Author,
+      publisher: book.Publisher,
+      isbn: book.ISBN,
       totalCopies: bookCopies.length,
       availableCopies,
       copies: bookCopies,
@@ -116,20 +124,20 @@ export async function getCatalogBooks(filters?: {
   })
 
   if (filters?.availability === "available") {
-    items = items.filter((i) => i.availableCopies > 0)
+    items = items.filter((item) => item.availableCopies > 0)
   } else if (filters?.availability === "borrowed") {
-    items = items.filter((i) => i.availableCopies === 0)
+    items = items.filter((item) => item.availableCopies === 0)
   }
 
   return items
 }
 
 export async function createCategoryRecord(categoryName: string): Promise<number> {
-  const [res] = await db.execute<ResultSetHeader>(
+  const [insertResult] = await db.execute<ResultSetHeader>(
     `INSERT INTO CATEGORY (Category_Name) VALUES (?)`,
     [categoryName]
   )
-  return res.insertId
+  return insertResult.insertId
 }
 
 export async function updateCategoryRecord(
@@ -154,16 +162,16 @@ export async function createBookWithCopies(params: {
   isbn: string
   initialCopies: number
 }): Promise<number> {
-  return withTransaction(async (conn) => {
-    const [bookRes] = await conn.execute<ResultSetHeader>(
+  return withTransaction(async (connection) => {
+    const [bookInsertResult] = await connection.execute<ResultSetHeader>(
       `INSERT INTO BOOK (Category_ID, Title, Author, Publisher, ISBN)
        VALUES (?, ?, ?, ?, ?)`,
       [params.categoryId, params.title, params.author, params.publisher, params.isbn]
     )
-    const bookId = bookRes.insertId
+    const bookId = bookInsertResult.insertId
 
-    for (let i = 0; i < params.initialCopies; i++) {
-      await conn.execute(
+    for (let copyIndex = 0; copyIndex < params.initialCopies; copyIndex++) {
+      await connection.execute(
         `INSERT INTO BOOK_COPY (Book_ID, Availability_Status) VALUES (?, 'Available')`,
         [bookId]
       )
@@ -196,17 +204,17 @@ export async function updateBookRecord(params: {
 }
 
 export async function deleteBookRecord(bookId: number): Promise<void> {
-  await withTransaction(async (conn) => {
+  await withTransaction(async (connection) => {
     // Delete child copies first (will fail with FK 1451 if any copy has borrowing history)
-    await conn.execute(`DELETE FROM BOOK_COPY WHERE Book_ID = ?`, [bookId])
-    await conn.execute(`DELETE FROM BOOK WHERE Book_ID = ?`, [bookId])
+    await connection.execute(`DELETE FROM BOOK_COPY WHERE Book_ID = ?`, [bookId])
+    await connection.execute(`DELETE FROM BOOK WHERE Book_ID = ?`, [bookId])
   })
 }
 
 export async function addCopiesToBook(bookId: number, count: number): Promise<void> {
-  await withTransaction(async (conn) => {
-    for (let i = 0; i < count; i++) {
-      await conn.execute(
+  await withTransaction(async (connection) => {
+    for (let copyIndex = 0; copyIndex < count; copyIndex++) {
+      await connection.execute(
         `INSERT INTO BOOK_COPY (Book_ID, Availability_Status) VALUES (?, 'Available')`,
         [bookId]
       )

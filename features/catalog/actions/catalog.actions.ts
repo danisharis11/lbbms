@@ -1,9 +1,9 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { mapDatabaseError } from "@/dal/errors"
+import { mapDatabaseError } from "@/db/errors"
 import { actionErr, actionOk, type ActionResult } from "@/lib/action-result"
-import { getSession } from "@/features/auth/dal/session"
+import { getSession } from "@/features/auth/session"
 import {
   addCopiesToBook,
   createBookWithCopies,
@@ -13,7 +13,7 @@ import {
   deleteCopyRecord,
   updateBookRecord,
   updateCategoryRecord,
-} from "@/features/catalog/dal/catalog.queries"
+} from "@/features/catalog/queries/catalog.queries"
 import {
   addCopiesSchema,
   categorySchema,
@@ -66,6 +66,9 @@ export async function updateCategoryAction(
   if (!(await ensureAdminSession())) {
     return actionErr("Administrator privileges are required.")
   }
+  if (!Number.isInteger(categoryId) || categoryId <= 0) {
+    return actionErr("Invalid category ID.")
+  }
   const parsed = categorySchema.safeParse(input)
   if (!parsed.success) {
     return actionErr("Invalid category name.", parsed.error.flatten().fieldErrors)
@@ -84,6 +87,9 @@ export async function deleteCategoryAction(
 ): Promise<ActionResult<null>> {
   if (!(await ensureAdminSession())) {
     return actionErr("Administrator privileges are required.")
+  }
+  if (!Number.isInteger(categoryId) || categoryId <= 0) {
+    return actionErr("Invalid category ID.")
   }
   try {
     await deleteCategoryRecord(categoryId)
@@ -150,6 +156,9 @@ export async function deleteBookAction(bookId: number): Promise<ActionResult<nul
   if (!(await ensureAdminSession())) {
     return actionErr("Administrator privileges are required.")
   }
+  if (!Number.isInteger(bookId) || bookId <= 0) {
+    return actionErr("Invalid book ID.")
+  }
   try {
     await deleteBookRecord(bookId)
     revalidateCatalogPaths()
@@ -186,6 +195,9 @@ export async function addCopiesAction(
 export async function deleteCopyAction(copyId: number): Promise<ActionResult<null>> {
   if (!(await ensureAdminSession())) {
     return actionErr("Administrator privileges are required.")
+  }
+  if (!Number.isInteger(copyId) || copyId <= 0) {
+    return actionErr("Invalid copy ID.")
   }
   try {
     await deleteCopyRecord(copyId)

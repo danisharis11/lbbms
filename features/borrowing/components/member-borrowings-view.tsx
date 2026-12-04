@@ -77,20 +77,20 @@ export function MemberBorrowingsView({
   const [extPending, setExtPending] = React.useState(false)
 
   const activeAndPending = borrowings.filter(
-    (b) => b.borrowingStatus === "Approved" || b.borrowingStatus === "Pending"
+    (borrowing) =>
+      borrowing.borrowingStatus === "Approved" || borrowing.borrowingStatus === "Pending"
   )
   const historyRecords = borrowings.filter(
-    (b) =>
-      b.borrowingStatus === "Returned" ||
-      b.borrowingStatus === "Rejected" ||
-      b.borrowingStatus === "Cancelled"
+    (borrowing) =>
+      borrowing.borrowingStatus === "Returned" ||
+      borrowing.borrowingStatus === "Rejected" ||
+      borrowing.borrowingStatus === "Cancelled"
   )
-  const fineItems = borrowings
-    .flatMap((b) =>
-      b.items
-        .filter((i) => i.fineId !== null)
-        .map((i) => ({ ...i, borrowingDate: b.borrowingDate }))
-    )
+  const fineItems = borrowings.flatMap((borrowing) =>
+    borrowing.items
+      .filter((item) => item.fineId !== null)
+      .map((item) => ({ ...item, borrowingDate: borrowing.borrowingDate }))
+  )
 
   function openExtensionDialog(item: BorrowingDetailItem) {
     setExtItem(item)
@@ -103,33 +103,37 @@ export function MemberBorrowingsView({
     if (!cancelTargetId) return
     setCancelPending(true)
     try {
-      const res = await cancelBorrowingRequestAction(cancelTargetId)
-      if (!res.ok) {
-        toast.error(res.error)
+      const result = await cancelBorrowingRequestAction(cancelTargetId)
+      if (!result.ok) {
+        toast.error(result.error)
         return
       }
-      toast.success(res.message ?? "Request cancelled.")
+      toast.success(result.message ?? "Request cancelled.")
       setCancelTargetId(null)
+    } catch {
+      toast.error("Unable to cancel request. Please try again.")
     } finally {
       setCancelPending(false)
     }
   }
 
-  async function handleSubmitExtension(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
+  async function handleSubmitExtension(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
     if (!extItem) return
     setExtPending(true)
     try {
-      const res = await requestExtensionAction({
+      const result = await requestExtensionAction({
         detailId: extItem.detailId,
         requestedDueDate,
       })
-      if (!res.ok) {
-        toast.error(res.error)
+      if (!result.ok) {
+        toast.error(result.error)
         return
       }
-      toast.success(res.message ?? "Extension requested.")
+      toast.success(result.message ?? "Extension requested.")
       setExtItem(null)
+    } catch {
+      toast.error("Unable to submit extension request. Please try again.")
     } finally {
       setExtPending(false)
     }
@@ -234,6 +238,7 @@ export function MemberBorrowingsView({
                           : 0
                         const canRequestExtension =
                           borrowing.borrowingStatus === "Approved" &&
+                          Boolean(item.dueDate) &&
                           !item.returnDate &&
                           !item.isOverdue &&
                           !item.pendingExtensionId &&
@@ -241,8 +246,13 @@ export function MemberBorrowingsView({
 
                         return (
                           <TableRow key={item.detailId}>
-                            <TableCell>
-                              <p className="font-medium text-foreground">{item.bookTitle}</p>
+                            <TableCell className="min-w-48 max-w-80 whitespace-normal">
+                              <p
+                                className="line-clamp-2 leading-snug font-medium text-foreground"
+                                title={item.bookTitle}
+                              >
+                                {item.bookTitle}
+                              </p>
                               <p className="text-[11px] text-muted-foreground">
                                 {item.bookAuthor} · <span className="font-mono">{item.isbn}</span>
                               </p>
@@ -343,8 +353,10 @@ export function MemberBorrowingsView({
                       <TableCell className="font-mono tabular-nums">
                         #{ext.extensionId}
                       </TableCell>
-                      <TableCell>
-                        <p className="font-medium">{ext.bookTitle}</p>
+                      <TableCell className="min-w-48 max-w-80 whitespace-normal">
+                        <p className="line-clamp-2 leading-snug font-medium" title={ext.bookTitle}>
+                          {ext.bookTitle}
+                        </p>
                         <p className="font-mono text-[11px] text-muted-foreground">
                           Copy #{ext.copyId} · Borrowing #{ext.borrowingId}
                         </p>
@@ -394,8 +406,10 @@ export function MemberBorrowingsView({
                   {fineItems.map((item) => (
                     <TableRow key={item.fineId}>
                       <TableCell className="font-mono tabular-nums">#{item.fineId}</TableCell>
-                      <TableCell>
-                        <p className="font-medium">{item.bookTitle}</p>
+                      <TableCell className="min-w-48 max-w-80 whitespace-normal">
+                        <p className="line-clamp-2 leading-snug font-medium" title={item.bookTitle}>
+                          {item.bookTitle}
+                        </p>
                         <p className="font-mono text-[11px] text-muted-foreground">
                           Copy #{item.copyId}
                         </p>
@@ -441,30 +455,32 @@ export function MemberBorrowingsView({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {historyRecords.map((b) => (
-                    <TableRow key={b.borrowingId}>
-                      <TableCell className="font-mono tabular-nums">#{b.borrowingId}</TableCell>
-                      <TableCell>
-                        <ul className="space-y-0.5">
-                          {b.items.map((i) => (
-                            <li key={i.detailId} className="text-xs">
-                              {i.bookTitle}{" "}
+                  {historyRecords.map((borrowing) => (
+                    <TableRow key={borrowing.borrowingId}>
+                      <TableCell className="font-mono tabular-nums">
+                        #{borrowing.borrowingId}
+                      </TableCell>
+                      <TableCell className="min-w-56 max-w-md whitespace-normal">
+                        <ul className="space-y-1">
+                          {borrowing.items.map((item) => (
+                            <li key={item.detailId} className="text-xs leading-snug">
+                              <span className="font-medium">{item.bookTitle}</span>{" "}
                               <span className="font-mono text-[11px] text-muted-foreground">
-                                (Copy #{i.copyId}
-                                {i.returnDate ? `, returned ${formatDateMY(i.returnDate)}` : ""})
+                                (Copy #{item.copyId}
+                                {item.returnDate ? `, returned ${formatDateMY(item.returnDate)}` : ""})
                               </span>
                             </li>
                           ))}
                         </ul>
                       </TableCell>
                       <TableCell className="tabular-nums">
-                        {formatDateMY(b.requestDate)}
+                        {formatDateMY(borrowing.requestDate)}
                       </TableCell>
                       <TableCell className="tabular-nums">
-                        {formatDateMY(b.approvalDate)}
+                        {formatDateMY(borrowing.approvalDate)}
                       </TableCell>
                       <TableCell>
-                        <StatusBadge status={b.borrowingStatus} />
+                        <StatusBadge status={borrowing.borrowingStatus} />
                       </TableCell>
                     </TableRow>
                   ))}

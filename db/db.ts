@@ -32,18 +32,18 @@ if (process.env.NODE_ENV !== "production") {
  * Automatically commits on success and rolls back on any error.
  */
 export async function withTransaction<T>(
-  work: (conn: PoolConnection) => Promise<T>
+  work: (connection: PoolConnection) => Promise<T>
 ): Promise<T> {
-  const conn = await db.getConnection()
+  const connection = await db.getConnection()
   try {
-    await conn.beginTransaction()
-    const result = await work(conn)
-    await conn.commit()
+    await connection.beginTransaction()
+    const result = await work(connection)
+    await connection.commit()
     return result
   } catch (error) {
-    await conn.rollback()
+    await connection.rollback()
     throw error
   } finally {
-    conn.release()
+    connection.release()
   }
 }

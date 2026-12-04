@@ -1,13 +1,13 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { mapDatabaseError } from "@/dal/errors"
+import { mapDatabaseError } from "@/db/errors"
 import { actionErr, actionOk, type ActionResult } from "@/lib/action-result"
-import { getSession } from "@/features/auth/dal/session"
+import { getSession } from "@/features/auth/session"
 import {
   createExtensionRequestTransaction,
   reviewExtensionRequestTransaction,
-} from "@/features/extensions/dal/extension.queries"
+} from "@/features/extensions/queries/extension.queries"
 import {
   requestExtensionSchema,
   type RequestExtensionInput,
@@ -63,6 +63,9 @@ export async function approveExtensionAction(
   if (!session || session.role !== "Admin") {
     return actionErr("Administrator privileges are required.")
   }
+  if (!Number.isInteger(extensionId) || extensionId <= 0) {
+    return actionErr("Invalid extension request ID.")
+  }
 
   try {
     await reviewExtensionRequestTransaction(session.userId, extensionId, "Approved")
@@ -85,6 +88,9 @@ export async function rejectExtensionAction(
   const session = await getSession()
   if (!session || session.role !== "Admin") {
     return actionErr("Administrator privileges are required.")
+  }
+  if (!Number.isInteger(extensionId) || extensionId <= 0) {
+    return actionErr("Invalid extension request ID.")
   }
 
   try {

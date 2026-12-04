@@ -109,22 +109,22 @@ export function AdminCatalogManager({
   const [deletePending, setDeletePending] = React.useState(false)
 
   const activeBook = React.useMemo(
-    () => books.find((b) => b.bookId === activeBookId) ?? null,
+    () => books.find((book) => book.bookId === activeBookId) ?? null,
     [books, activeBookId]
   )
 
   const filteredBooks = React.useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return books.filter((b) => {
-      const matchCat =
-        categoryFilter === "all" || String(b.categoryId) === categoryFilter
+    const searchQuery = search.trim().toLowerCase()
+    return books.filter((book) => {
+      const matchCategory =
+        categoryFilter === "all" || String(book.categoryId) === categoryFilter
       const matchText =
-        !q ||
-        b.title.toLowerCase().includes(q) ||
-        b.author.toLowerCase().includes(q) ||
-        b.isbn.toLowerCase().includes(q) ||
-        b.publisher.toLowerCase().includes(q)
-      return matchCat && matchText
+        !searchQuery ||
+        book.title.toLowerCase().includes(searchQuery) ||
+        book.author.toLowerCase().includes(searchQuery) ||
+        book.isbn.toLowerCase().includes(searchQuery) ||
+        book.publisher.toLowerCase().includes(searchQuery)
+      return matchCategory && matchText
     })
   }, [books, search, categoryFilter])
 
@@ -154,12 +154,20 @@ export function AdminCatalogManager({
     setBookDialogOpen(true)
   }
 
-  async function handleSaveBook(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
+  function firstFieldError(fieldErrors?: Record<string, string[]>): string | null {
+    if (!fieldErrors) return null
+    for (const messages of Object.values(fieldErrors)) {
+      if (messages && messages.length > 0) return messages[0]
+    }
+    return null
+  }
+
+  async function handleSaveBook(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
     setBookPending(true)
     try {
       if (editingBook) {
-        const res = await updateBookAction({
+        const result = await updateBookAction({
           bookId: editingBook.bookId,
           categoryId: Number(bookForm.categoryId),
           title: bookForm.title,
@@ -167,13 +175,13 @@ export function AdminCatalogManager({
           publisher: bookForm.publisher,
           isbn: bookForm.isbn,
         })
-        if (!res.ok) {
-          toast.error(res.error)
+        if (!result.ok) {
+          toast.error(firstFieldError(result.fieldErrors) ?? result.error)
           return
         }
-        toast.success(res.message ?? "Book updated.")
+        toast.success(result.message ?? "Book updated.")
       } else {
-        const res = await createBookAction({
+        const result = await createBookAction({
           categoryId: Number(bookForm.categoryId),
           title: bookForm.title,
           author: bookForm.author,
@@ -181,51 +189,57 @@ export function AdminCatalogManager({
           isbn: bookForm.isbn,
           initialCopies: Number(bookForm.initialCopies),
         })
-        if (!res.ok) {
-          toast.error(res.error)
+        if (!result.ok) {
+          toast.error(firstFieldError(result.fieldErrors) ?? result.error)
           return
         }
-        toast.success(res.message ?? "Book created.")
+        toast.success(result.message ?? "Book created.")
       }
       setBookDialogOpen(false)
+    } catch {
+      toast.error("Unable to save book. Please try again.")
     } finally {
       setBookPending(false)
     }
   }
 
-  async function handleAddCopies(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
+  async function handleAddCopies(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
     if (!activeBook) return
     setCopyPending(true)
     try {
-      const res = await addCopiesAction({
+      const result = await addCopiesAction({
         bookId: activeBook.bookId,
         count: Number(addCopyCount),
       })
-      if (!res.ok) {
-        toast.error(res.error)
+      if (!result.ok) {
+        toast.error(firstFieldError(result.fieldErrors) ?? result.error)
         return
       }
-      toast.success(res.message ?? "Copies added.")
+      toast.success(result.message ?? "Copies added.")
       setAddCopyCount("1")
+    } catch {
+      toast.error("Unable to add physical copies. Please try again.")
     } finally {
       setCopyPending(false)
     }
   }
 
-  async function handleSaveCategory(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
+  async function handleSaveCategory(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
     setCatPending(true)
     try {
-      const res = editingCat
+      const result = editingCat
         ? await updateCategoryAction(editingCat.categoryId, { categoryName: catName })
         : await createCategoryAction({ categoryName: catName })
-      if (!res.ok) {
-        toast.error(res.error)
+      if (!result.ok) {
+        toast.error(firstFieldError(result.fieldErrors) ?? result.error)
         return
       }
-      toast.success(res.message ?? "Category saved.")
+      toast.success(result.message ?? "Category saved.")
       setCatDialogOpen(false)
+    } catch {
+      toast.error("Unable to save category. Please try again.")
     } finally {
       setCatPending(false)
     }
@@ -235,24 +249,32 @@ export function AdminCatalogManager({
     if (!confirmTarget) return
     setDeletePending(true)
     try {
-      let res
+      let result
       if (confirmTarget.kind === "book") {
-        res = await deleteBookAction(confirmTarget.id)
+        result = await deleteBookAction(confirmTarget.id)
       } else if (confirmTarget.kind === "copy") {
-        res = await deleteCopyAction(confirmTarget.id)
+        result = await deleteCopyAction(confirmTarget.id)
       } else {
-        res = await deleteCategoryAction(confirmTarget.id)
+        result = await deleteCategoryAction(confirmTarget.id)
       }
 
-      if (!res.ok) {
-        toast.error(res.error)
+      if (!result.ok) {
+        toast.error(result.error)
         return
       }
-      toast.success(res.message ?? "Deleted successfully.")
+      toast.success(result.message ?? "Deleted successfully.")
       if (confirmTarget.kind === "book" && activeBookId === confirmTarget.id) {
         setActiveBookId(null)
       }
+      if (
+        confirmTarget.kind === "category" &&
+        categoryFilter === String(confirmTarget.id)
+      ) {
+        setCategoryFilter("all")
+      }
       setConfirmTarget(null)
+    } catch {
+      toast.error("Unable to delete record. Please try again.")
     } finally {
       setDeletePending(false)
     }
@@ -291,7 +313,7 @@ export function AdminCatalogManager({
       </div>
 
       {/* Compact Inventory KPIs */}
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Card size="sm">
           <CardContent className="pt-3">
             <p className="text-[11px] text-muted-foreground">Total Titles</p>
@@ -335,7 +357,7 @@ export function AdminCatalogManager({
         <TabsContent value="books" className="space-y-4 pt-2">
           {/* Search + Category Filter */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-60 flex-1">
+            <div className="relative min-w-0 flex-1 basis-56">
               <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search by title, author, publisher, or ISBN..."
@@ -346,21 +368,21 @@ export function AdminCatalogManager({
             </div>
             <Select
               value={categoryFilter}
-              onValueChange={(v) => setCategoryFilter(v ?? "all")}
+              onValueChange={(value) => setCategoryFilter(value ?? "all")}
             >
-              <SelectTrigger className="w-52">
+              <SelectTrigger className="w-full sm:w-52">
                 <SelectValue>
                   {categoryFilter === "all"
                     ? "All Categories"
-                    : (categories.find((c) => String(c.categoryId) === categoryFilter)
+                    : (categories.find((category) => String(category.categoryId) === categoryFilter)
                         ?.categoryName ?? "All Categories")}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Categories</SelectItem>
-                {categories.map((c) => (
-                  <SelectItem key={c.categoryId} value={String(c.categoryId)}>
-                    {c.categoryName}
+                {categories.map((category) => (
+                  <SelectItem key={category.categoryId} value={String(category.categoryId)}>
+                    {category.categoryName}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -411,7 +433,7 @@ export function AdminCatalogManager({
                 <TableBody>
                   {filteredBooks.map((book) => (
                     <TableRow key={book.bookId}>
-                      <TableCell className="max-w-xs">
+                      <TableCell className="min-w-52 max-w-80 whitespace-normal">
                         <div className="flex items-center gap-3">
                           <BookCover
                             title={book.title}
@@ -421,16 +443,24 @@ export function AdminCatalogManager({
                             className="hidden sm:flex"
                           />
                           <div className="min-w-0">
-                            <p className="truncate font-medium text-foreground">
+                            <p
+                              className="line-clamp-2 leading-snug font-medium text-foreground"
+                              title={book.title}
+                            >
                               {book.title}
                             </p>
-                            <p className="truncate text-[11px] text-muted-foreground">
+                            <p
+                              className="line-clamp-1 text-[11px] text-muted-foreground"
+                              title={`${book.author} · ${book.publisher}`}
+                            >
                               {book.author} · {book.publisher}
                             </p>
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell>{book.categoryName}</TableCell>
+                      <TableCell className="min-w-32 max-w-48 whitespace-normal">
+                        {book.categoryName}
+                      </TableCell>
                       <TableCell className="font-mono text-[11px] tabular-nums">
                         {book.isbn}
                       </TableCell>
@@ -501,7 +531,7 @@ export function AdminCatalogManager({
                     <TableCell className="font-mono text-muted-foreground tabular-nums">
                       #{cat.categoryId}
                     </TableCell>
-                    <TableCell className="font-medium">{cat.categoryName}</TableCell>
+                    <TableCell className="whitespace-normal font-medium">{cat.categoryName}</TableCell>
                     <TableCell className="tabular-nums">{cat.bookCount}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1">
@@ -557,22 +587,23 @@ export function AdminCatalogManager({
               <Label htmlFor="book-category">Category</Label>
               <Select
                 value={bookForm.categoryId}
-                onValueChange={(v) =>
-                  setBookForm((p) => ({ ...p, categoryId: v ?? "" }))
+                onValueChange={(value) =>
+                  setBookForm((previous) => ({ ...previous, categoryId: value ?? "" }))
                 }
               >
                 <SelectTrigger id="book-category" className="w-full">
                   <SelectValue placeholder="Select category">
                     {bookForm.categoryId
-                      ? (categories.find((c) => String(c.categoryId) === bookForm.categoryId)
-                          ?.categoryName ?? "Select category")
+                      ? (categories.find(
+                          (category) => String(category.categoryId) === bookForm.categoryId
+                        )?.categoryName ?? "Select category")
                       : "Select category"}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {categories.map((c) => (
-                    <SelectItem key={c.categoryId} value={String(c.categoryId)}>
-                      {c.categoryName}
+                  {categories.map((category) => (
+                    <SelectItem key={category.categoryId} value={String(category.categoryId)}>
+                      {category.categoryName}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -585,7 +616,9 @@ export function AdminCatalogManager({
                 id="book-title"
                 required
                 value={bookForm.title}
-                onChange={(e) => setBookForm((p) => ({ ...p, title: e.target.value }))}
+                onChange={(event) =>
+                  setBookForm((previous) => ({ ...previous, title: event.target.value }))
+                }
               />
             </div>
 
@@ -596,7 +629,9 @@ export function AdminCatalogManager({
                   id="book-author"
                   required
                   value={bookForm.author}
-                  onChange={(e) => setBookForm((p) => ({ ...p, author: e.target.value }))}
+                  onChange={(event) =>
+                    setBookForm((previous) => ({ ...previous, author: event.target.value }))
+                  }
                 />
               </div>
               <div className="space-y-1.5">
@@ -605,8 +640,8 @@ export function AdminCatalogManager({
                   id="book-publisher"
                   required
                   value={bookForm.publisher}
-                  onChange={(e) =>
-                    setBookForm((p) => ({ ...p, publisher: e.target.value }))
+                  onChange={(event) =>
+                    setBookForm((previous) => ({ ...previous, publisher: event.target.value }))
                   }
                 />
               </div>
@@ -621,7 +656,9 @@ export function AdminCatalogManager({
                   className="font-mono"
                   placeholder="978-0-..."
                   value={bookForm.isbn}
-                  onChange={(e) => setBookForm((p) => ({ ...p, isbn: e.target.value }))}
+                  onChange={(event) =>
+                    setBookForm((previous) => ({ ...previous, isbn: event.target.value }))
+                  }
                 />
               </div>
               {!editingBook ? (
@@ -634,8 +671,11 @@ export function AdminCatalogManager({
                     max={20}
                     required
                     value={bookForm.initialCopies}
-                    onChange={(e) =>
-                      setBookForm((p) => ({ ...p, initialCopies: e.target.value }))
+                    onChange={(event) =>
+                      setBookForm((previous) => ({
+                        ...previous,
+                        initialCopies: event.target.value,
+                      }))
                     }
                   />
                 </div>
@@ -738,7 +778,7 @@ export function AdminCatalogManager({
 
                 <div className="space-y-2">
                   <p className="text-xs font-semibold text-foreground">
-                    Physical Copies (`BOOK_COPY` records)
+                    Physical Copies (<code className="font-mono">BOOK_COPY</code> records)
                   </p>
                   {activeBook.copies.length === 0 ? (
                     <p className="text-xs text-muted-foreground">No physical copies registered yet.</p>

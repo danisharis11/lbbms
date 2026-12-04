@@ -1,8 +1,8 @@
 import "server-only"
-import { cookies } from "next/headers"
+import { cookies, headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { SignJWT, jwtVerify } from "jose"
-import { findUserById } from "@/features/auth/dal/auth.queries"
+import { findUserById } from "@/features/auth/queries/auth.queries"
 import type { SessionUser, UserRole } from "@/features/auth/types"
 
 export const SESSION_COOKIE_NAME = "lbbms_session"
@@ -48,10 +48,15 @@ export async function setSessionCookie(params: {
 }): Promise<void> {
   const token = await signSessionToken(params)
   const cookieStore = await cookies()
+  const headerStore = await headers()
+  const isHttps =
+    headerStore.get("x-forwarded-proto") === "https" ||
+    process.env.COOKIE_SECURE === "true"
+
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: isHttps,
     path: "/",
     maxAge: SESSION_MAX_AGE_SECONDS,
   })

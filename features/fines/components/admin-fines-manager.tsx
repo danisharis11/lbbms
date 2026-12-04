@@ -53,48 +53,48 @@ export function AdminFinesManager({ fines, overdueLoans }: AdminFinesManagerProp
   const [search, setSearch] = React.useState("")
   const [settleTarget, setSettleTarget] = React.useState<FineRecord | null>(null)
   const [settling, setSettling] = React.useState(false)
-  const [sendingEmailKey, setSendingEmailKey] = React.useState<string | null>(null)
+  const [sendingEmailKeys, setSendingEmailKeys] = React.useState<Set<string>>(() => new Set())
 
   const filteredFines = React.useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (!q) return fines
+    const searchQuery = search.trim().toLowerCase()
+    if (!searchQuery) return fines
     return fines.filter(
-      (f) =>
-        f.memberName.toLowerCase().includes(q) ||
-        f.memberEmail.toLowerCase().includes(q) ||
-        f.bookTitle.toLowerCase().includes(q) ||
-        String(f.fineId).includes(q) ||
-        String(f.copyId).includes(q)
+      (fine) =>
+        fine.memberName.toLowerCase().includes(searchQuery) ||
+        fine.memberEmail.toLowerCase().includes(searchQuery) ||
+        fine.bookTitle.toLowerCase().includes(searchQuery) ||
+        String(fine.fineId).includes(searchQuery) ||
+        String(fine.copyId).includes(searchQuery)
     )
   }, [fines, search])
 
   const filteredOverdue = React.useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (!q) return overdueLoans
+    const searchQuery = search.trim().toLowerCase()
+    if (!searchQuery) return overdueLoans
     return overdueLoans.filter(
-      (o) =>
-        o.memberName.toLowerCase().includes(q) ||
-        o.memberEmail.toLowerCase().includes(q) ||
-        o.bookTitle.toLowerCase().includes(q) ||
-        String(o.copyId).includes(q)
+      (overdueLoan) =>
+        overdueLoan.memberName.toLowerCase().includes(searchQuery) ||
+        overdueLoan.memberEmail.toLowerCase().includes(searchQuery) ||
+        overdueLoan.bookTitle.toLowerCase().includes(searchQuery) ||
+        String(overdueLoan.copyId).includes(searchQuery)
     )
   }, [overdueLoans, search])
 
   const unpaidFines = React.useMemo(
-    () => filteredFines.filter((f) => f.paymentStatus === "Unpaid"),
+    () => filteredFines.filter((fine) => fine.paymentStatus === "Unpaid"),
     [filteredFines]
   )
   const paidFines = React.useMemo(
-    () => filteredFines.filter((f) => f.paymentStatus === "Paid"),
+    () => filteredFines.filter((fine) => fine.paymentStatus === "Paid"),
     [filteredFines]
   )
 
   const totalUnpaidAmount = fines
-    .filter((f) => f.paymentStatus === "Unpaid")
-    .reduce((sum, f) => sum + f.fineAmount, 0)
+    .filter((fine) => fine.paymentStatus === "Unpaid")
+    .reduce((sum, fine) => sum + fine.fineAmount, 0)
   const totalPaidAmount = fines
-    .filter((f) => f.paymentStatus === "Paid")
-    .reduce((sum, f) => sum + f.fineAmount, 0)
+    .filter((fine) => fine.paymentStatus === "Paid")
+    .reduce((sum, fine) => sum + fine.fineAmount, 0)
   const totalAccruingOverdue = overdueLoans.reduce(
     (sum, item) => sum + item.estimatedFine,
     0
@@ -103,61 +103,81 @@ export function AdminFinesManager({ fines, overdueLoans }: AdminFinesManagerProp
   async function handleConfirmSettle() {
     if (!settleTarget) return
     setSettling(true)
-    const res = await settleFinePaymentAction(settleTarget.fineId)
-    setSettling(false)
-
-    if (!res.ok) {
-      toast.error(res.error)
-      return
+    try {
+      const result = await settleFinePaymentAction(settleTarget.fineId)
+      if (!result.ok) {
+        toast.error(result.error)
+        return
+      }
+      toast.success(result.message ?? "Fine payment recorded.")
+      setSettleTarget(null)
+      router.refresh()
+    } catch {
+      toast.error("Unable to record fine payment. Please try again.")
+    } finally {
+      setSettling(false)
     }
-    toast.success(res.message ?? "Fine payment recorded.")
-    setSettleTarget(null)
-    router.refresh()
   }
 
   async function handleSendFineEmail(fineId: number) {
     const key = `fine-${fineId}`
-    setSendingEmailKey(key)
-    const res = await sendFineNoticeAction(fineId)
-    setSendingEmailKey(null)
+    setSendingEmailKeys((previous) => new Set(previous).add(key))
+    try {
+      const result = await sendFineNoticeAction(fineId)
+      if (!result.ok) {
+        toast.error(result.error)
+        return
+      }
 
-    if (!res.ok) {
-      toast.error(res.error)
-      return
-    }
-
-    if (res.data.previewUrl) {
-      toast.success(res.message ?? "Fine notice generated.", {
-        action: {
-          label: "Open Preview",
-          onClick: () => window.open(res.data.previewUrl, "_blank", "noopener,noreferrer"),
-        },
+      if (result.data.previewUrl) {
+        toast.success(result.message ?? "Fine notice generated.", {
+          action: {
+            label: "Open Preview",
+            onClick: () => window.open(result.data.previewUrl, "_blank", "noopener,noreferrer"),
+          },
+        })
+      } else {
+        toast.success(result.message ?? "Fine notice processed.")
+      }
+    } catch {
+      toast.error("Unable to send fine notice email. Please try again.")
+    } finally {
+      setSendingEmailKeys((previous) => {
+        const next = new Set(previous)
+        next.delete(key)
+        return next
       })
-    } else {
-      toast.success(res.message ?? "Fine notice processed.")
     }
   }
 
   async function handleSendOverdueWarning(detailId: number) {
     const key = `overdue-${detailId}`
-    setSendingEmailKey(key)
-    const res = await sendOverdueReminderAction(detailId)
-    setSendingEmailKey(null)
+    setSendingEmailKeys((previous) => new Set(previous).add(key))
+    try {
+      const result = await sendOverdueReminderAction(detailId)
+      if (!result.ok) {
+        toast.error(result.error)
+        return
+      }
 
-    if (!res.ok) {
-      toast.error(res.error)
-      return
-    }
-
-    if (res.data.previewUrl) {
-      toast.success(res.message ?? "Overdue warning generated.", {
-        action: {
-          label: "Open Preview",
-          onClick: () => window.open(res.data.previewUrl, "_blank", "noopener,noreferrer"),
-        },
+      if (result.data.previewUrl) {
+        toast.success(result.message ?? "Overdue warning generated.", {
+          action: {
+            label: "Open Preview",
+            onClick: () => window.open(result.data.previewUrl, "_blank", "noopener,noreferrer"),
+          },
+        })
+      } else {
+        toast.success(result.message ?? "Overdue reminder processed.")
+      }
+    } catch {
+      toast.error("Unable to send overdue reminder email. Please try again.")
+    } finally {
+      setSendingEmailKeys((previous) => {
+        const next = new Set(previous)
+        next.delete(key)
+        return next
       })
-    } else {
-      toast.success(res.message ?? "Overdue reminder processed.")
     }
   }
 
@@ -177,11 +197,10 @@ export function AdminFinesManager({ fines, overdueLoans }: AdminFinesManagerProp
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-20">Fine ID</TableHead>
+              <TableHead>Fine</TableHead>
               <TableHead>Member</TableHead>
               <TableHead>Book &amp; Copy</TableHead>
               <TableHead>Due / Return</TableHead>
-              <TableHead>Fine Date</TableHead>
               <TableHead className="text-right">Amount</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Actions</TableHead>
@@ -190,21 +209,30 @@ export function AdminFinesManager({ fines, overdueLoans }: AdminFinesManagerProp
           <TableBody>
             {items.map((fine) => {
               const emailKey = `fine-${fine.fineId}`
-              const isSending = sendingEmailKey === emailKey
+              const isSending = sendingEmailKeys.has(emailKey)
 
               return (
                 <TableRow key={fine.fineId}>
-                  <TableCell className="font-mono text-xs font-medium">
-                    #F-{fine.fineId}
-                  </TableCell>
                   <TableCell>
-                    <div className="font-medium">{fine.memberName}</div>
-                    <div className="font-mono text-[11px] text-muted-foreground">
+                    <div className="font-mono text-xs font-semibold">#F-{fine.fineId}</div>
+                    <div className="text-[11px] tabular-nums text-muted-foreground">
+                      {formatDateMY(fine.fineDate)}
+                    </div>
+                  </TableCell>
+                  <TableCell className="min-w-36 max-w-48 whitespace-normal">
+                    <div className="leading-snug font-medium break-words">{fine.memberName}</div>
+                    <div
+                      className="truncate font-mono text-[11px] text-muted-foreground"
+                      title={fine.memberEmail}
+                    >
                       {fine.memberEmail}
                     </div>
                   </TableCell>
-                  <TableCell>
-                    <div className="max-w-xs truncate font-medium" title={fine.bookTitle}>
+                  <TableCell className="min-w-44 max-w-60 whitespace-normal">
+                    <div
+                      className="line-clamp-2 leading-snug font-medium"
+                      title={fine.bookTitle}
+                    >
                       {fine.bookTitle}
                     </div>
                     <div className="font-mono text-[11px] text-muted-foreground">
@@ -214,11 +242,8 @@ export function AdminFinesManager({ fines, overdueLoans }: AdminFinesManagerProp
                   <TableCell className="text-xs tabular-nums">
                     <div>Due: {formatDateMY(fine.dueDate)}</div>
                     <div className="text-muted-foreground">
-                      Ret: {formatDateMY(fine.returnDate)} ({fine.overdueDays}d late)
+                      Ret: {formatDateMY(fine.returnDate)} ({fine.overdueDays}d)
                     </div>
-                  </TableCell>
-                  <TableCell className="text-xs tabular-nums text-muted-foreground">
-                    {formatDateMY(fine.fineDate)}
                   </TableCell>
                   <TableCell className="text-right font-mono text-sm font-semibold tabular-nums">
                     {formatRM(fine.fineAmount)}
@@ -226,8 +251,8 @@ export function AdminFinesManager({ fines, overdueLoans }: AdminFinesManagerProp
                   <TableCell>
                     <StatusBadge status={fine.paymentStatus} />
                   </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-1.5">
+                  <TableCell className="whitespace-normal text-right">
+                    <div className="flex flex-wrap justify-end gap-1.5">
                       {fine.paymentStatus === "Unpaid" ? (
                         <>
                           <Button
@@ -268,14 +293,14 @@ export function AdminFinesManager({ fines, overdueLoans }: AdminFinesManagerProp
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight">Fines &amp; Overdue Notices</h1>
           <p className="text-sm text-muted-foreground">
             Fixed late fee rate is <strong className="text-foreground">RM 0.50 / day</strong>.
-            Record counter fine settlements and trigger SMTP email notices.
+            Record counter fine settlements and trigger email notices.
           </p>
         </div>
-        <div className="relative w-full sm:w-72">
+        <div className="relative w-full shrink-0 sm:w-64 lg:w-72">
           <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
@@ -305,7 +330,7 @@ export function AdminFinesManager({ fines, overdueLoans }: AdminFinesManagerProp
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            {fines.filter((f) => f.paymentStatus === "Unpaid").length} unpaid fine record(s)
+            {fines.filter((fine) => fine.paymentStatus === "Unpaid").length} unpaid fine record(s)
           </CardContent>
         </Card>
         <Card>
@@ -327,7 +352,7 @@ export function AdminFinesManager({ fines, overdueLoans }: AdminFinesManagerProp
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            {fines.filter((f) => f.paymentStatus === "Paid").length} settled fine record(s)
+            {fines.filter((fine) => fine.paymentStatus === "Paid").length} settled fine record(s)
           </CardContent>
         </Card>
       </div>
@@ -372,18 +397,29 @@ export function AdminFinesManager({ fines, overdueLoans }: AdminFinesManagerProp
                 <TableBody>
                   {filteredOverdue.map((item) => {
                     const emailKey = `overdue-${item.detailId}`
-                    const isSending = sendingEmailKey === emailKey
+                    const isSending = sendingEmailKeys.has(emailKey)
 
                     return (
                       <TableRow key={item.detailId}>
-                        <TableCell>
-                          <div className="font-medium">{item.memberName}</div>
+                        <TableCell className="min-w-36 max-w-52 whitespace-normal">
+                          <div className="leading-snug font-medium break-words">
+                            {item.memberName}
+                          </div>
+                          <div
+                            className="truncate font-mono text-[11px] text-muted-foreground"
+                            title={item.memberEmail}
+                          >
+                            {item.memberEmail}
+                          </div>
                           <div className="font-mono text-[11px] text-muted-foreground">
-                            {item.memberEmail} · {item.memberContact}
+                            {item.memberContact}
                           </div>
                         </TableCell>
-                        <TableCell>
-                          <div className="max-w-xs truncate font-medium" title={item.bookTitle}>
+                        <TableCell className="min-w-44 max-w-60 whitespace-normal">
+                          <div
+                            className="line-clamp-2 leading-snug font-medium"
+                            title={item.bookTitle}
+                          >
                             {item.bookTitle}
                           </div>
                           <div className="font-mono text-[11px] text-muted-foreground">
@@ -402,8 +438,8 @@ export function AdminFinesManager({ fines, overdueLoans }: AdminFinesManagerProp
                         <TableCell className="text-right font-mono text-sm font-semibold tabular-nums text-destructive">
                           {formatRM(item.estimatedFine)}
                         </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-1.5">
+                        <TableCell className="whitespace-normal text-right">
+                          <div className="flex flex-wrap justify-end gap-1.5">
                             <Button
                               size="xs"
                               variant="outline"

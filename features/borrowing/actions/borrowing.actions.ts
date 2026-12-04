@@ -1,18 +1,18 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { mapDatabaseError } from "@/dal/errors"
+import { mapDatabaseError } from "@/db/errors"
 import { actionErr, actionOk, type ActionResult } from "@/lib/action-result"
 import { formatRM } from "@/lib/format"
 import { sendFineNotificationEmail } from "@/lib/email"
-import { getSession } from "@/features/auth/dal/session"
+import { getSession } from "@/features/auth/session"
 import {
   approveBorrowingTransaction,
   cancelPendingBorrowingTransaction,
   rejectBorrowingTransaction,
   returnBookCopyTransaction,
   submitBorrowingTransaction,
-} from "@/features/borrowing/dal/borrowing.queries"
+} from "@/features/borrowing/queries/borrowing.queries"
 import {
   submitBorrowingSchema,
   type SubmitBorrowingInput,
@@ -69,6 +69,9 @@ export async function cancelBorrowingRequestAction(
   if (!session) {
     return actionErr("Please sign in first.")
   }
+  if (!Number.isInteger(borrowingId) || borrowingId <= 0) {
+    return actionErr("Invalid borrowing request ID.")
+  }
 
   try {
     await cancelPendingBorrowingTransaction(session.userId, borrowingId)
@@ -88,6 +91,9 @@ export async function approveBorrowingAction(
   const session = await getSession()
   if (!session || session.role !== "Admin") {
     return actionErr("Administrator privileges are required.")
+  }
+  if (!Number.isInteger(borrowingId) || borrowingId <= 0) {
+    return actionErr("Invalid borrowing request ID.")
   }
 
   try {
@@ -111,6 +117,9 @@ export async function rejectBorrowingAction(
   const session = await getSession()
   if (!session || session.role !== "Admin") {
     return actionErr("Administrator privileges are required.")
+  }
+  if (!Number.isInteger(borrowingId) || borrowingId <= 0) {
+    return actionErr("Invalid borrowing request ID.")
   }
 
   try {
@@ -136,6 +145,9 @@ export async function returnBookCopyAction(detailId: number): Promise<
   if (!session || session.role !== "Admin") {
     return actionErr("Administrator privileges are required.")
   }
+  if (!Number.isInteger(detailId) || detailId <= 0) {
+    return actionErr("Invalid borrowing detail ID.")
+  }
 
   try {
     const result = await returnBookCopyTransaction(detailId)
@@ -143,7 +155,7 @@ export async function returnBookCopyAction(detailId: number): Promise<
     let message = `Copy #${result.copyId} ("${result.bookTitle}") returned on time and marked Available.`
 
     if (result.overdueDays > 0 && result.fineAmount > 0) {
-      const emailRes = await sendFineNotificationEmail({
+      const emailResult = await sendFineNotificationEmail({
         toEmail: result.memberEmail,
         memberName: result.memberName,
         bookTitle: result.bookTitle,
@@ -153,8 +165,8 @@ export async function returnBookCopyAction(detailId: number): Promise<
         overdueDays: result.overdueDays,
         fineAmount: result.fineAmount,
       })
-      emailPreviewUrl = emailRes.previewUrl
-      message = `Copy #${result.copyId} returned ${result.overdueDays} day(s) late. Fine of ${formatRM(result.fineAmount)} recorded. ${emailRes.summary}`
+      emailPreviewUrl = emailResult.previewUrl
+      message = `Copy #${result.copyId} returned ${result.overdueDays} day(s) late. Fine of ${formatRM(result.fineAmount)} recorded. ${emailResult.summary}`
     }
 
     revalidateBorrowingPaths()

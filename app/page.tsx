@@ -8,7 +8,7 @@ import {
   ClockCountdownIcon,
   CheckCircleIcon,
 } from "@phosphor-icons/react/dist/ssr"
-import { getSession } from "@/features/auth/dal/session"
+import { getSession } from "@/features/auth/session"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ThemeToggle } from "@/components/shared/theme-toggle"

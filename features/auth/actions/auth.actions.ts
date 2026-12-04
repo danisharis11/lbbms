@@ -3,7 +3,7 @@
 import bcrypt from "bcryptjs"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
-import { mapDatabaseError } from "@/dal/errors"
+import { mapDatabaseError } from "@/db/errors"
 import { actionErr, actionOk, type ActionResult } from "@/lib/action-result"
 import {
   createUserAccount,
@@ -11,12 +11,12 @@ import {
   findUserById,
   updateUserPasswordHash,
   updateUserProfileRecord,
-} from "@/features/auth/dal/auth.queries"
+} from "@/features/auth/queries/auth.queries"
 import {
   clearSessionCookie,
   getSession,
   setSessionCookie,
-} from "@/features/auth/dal/session"
+} from "@/features/auth/session"
 import {
   changePasswordSchema,
   loginSchema,
@@ -115,7 +115,12 @@ export async function updateProfileAction(
     await updateUserProfileRecord(session.userId, parsed.data)
     revalidatePath("/profile")
     revalidatePath("/catalog")
+    revalidatePath("/my-borrowings")
     revalidatePath("/admin")
+    revalidatePath("/admin/borrowings")
+    revalidatePath("/admin/extensions")
+    revalidatePath("/admin/fines")
+    revalidatePath("/admin/reports")
     return actionOk(null, "Profile updated successfully.")
   } catch (error) {
     return actionErr(mapDatabaseError(error, "Unable to update profile."))

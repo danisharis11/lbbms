@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/features/auth/dal/session"
+import { requireAdmin } from "@/features/auth/session"
 import { AdminShell } from "@/components/layout/admin-sidebar"
 
 export default async function AdminLayout({

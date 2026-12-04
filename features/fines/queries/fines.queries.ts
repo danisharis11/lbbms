@@ -1,6 +1,6 @@
 import "server-only"
-import type { ResultSetHeader, RowDataPacket } from "mysql2"
-import { db, withTransaction } from "@/dal/db"
+import type { ResultSetHeader, RowDataPacket } from "mysql2/promise"
+import { db, withTransaction } from "@/db/db"
 import { calculateFineAmount, calculateOverdueDays } from "@/lib/format"
 import type {
   ActiveOverdueLoanItem,
@@ -64,56 +64,56 @@ function mapFineRow(r: FineRow): FineRecord {
 
 export async function getAllFines(): Promise<FineRecord[]> {
   const [rows] = await db.execute<FineRow[]>(
-    `SELECT f.Fine_ID,
-            f.Detail_ID,
-            bd.Borrowing_ID,
-            bd.Copy_ID,
-            bk.Title,
-            bk.ISBN,
-            b.User_ID,
-            u.Full_Name,
-            u.Email,
-            u.Contact_Number,
-            bd.Due_Date,
-            bd.Return_Date,
-            f.Fine_Amount,
-            f.Fine_Date,
-            f.Payment_Status
-       FROM FINE f
-       INNER JOIN BORROWING_DETAIL bd ON f.Detail_ID = bd.Detail_ID
-       INNER JOIN BORROWING b ON bd.Borrowing_ID = b.Borrowing_ID
-       INNER JOIN BOOK_COPY bc ON bd.Copy_ID = bc.Copy_ID
-       INNER JOIN BOOK bk ON bc.Book_ID = bk.Book_ID
-       INNER JOIN \`USER\` u ON b.User_ID = u.User_ID
-      ORDER BY FIELD(f.Payment_Status, 'Unpaid', 'Paid'), f.Fine_ID DESC`
+    `SELECT FINE.Fine_ID,
+            FINE.Detail_ID,
+            BORROWING_DETAIL.Borrowing_ID,
+            BORROWING_DETAIL.Copy_ID,
+            BOOK.Title,
+            BOOK.ISBN,
+            BORROWING.User_ID,
+            USER.Full_Name,
+            USER.Email,
+            USER.Contact_Number,
+            BORROWING_DETAIL.Due_Date,
+            BORROWING_DETAIL.Return_Date,
+            FINE.Fine_Amount,
+            FINE.Fine_Date,
+            FINE.Payment_Status
+       FROM FINE
+       INNER JOIN BORROWING_DETAIL ON FINE.Detail_ID = BORROWING_DETAIL.Detail_ID
+       INNER JOIN BORROWING ON BORROWING_DETAIL.Borrowing_ID = BORROWING.Borrowing_ID
+       INNER JOIN BOOK_COPY ON BORROWING_DETAIL.Copy_ID = BOOK_COPY.Copy_ID
+       INNER JOIN BOOK ON BOOK_COPY.Book_ID = BOOK.Book_ID
+       INNER JOIN USER ON BORROWING.User_ID = USER.User_ID
+      ORDER BY FIELD(FINE.Payment_Status, 'Unpaid', 'Paid'), FINE.Fine_ID DESC`
   )
   return rows.map(mapFineRow)
 }
 
 export async function getFineById(fineId: number): Promise<FineRecord | null> {
   const [rows] = await db.execute<FineRow[]>(
-    `SELECT f.Fine_ID,
-            f.Detail_ID,
-            bd.Borrowing_ID,
-            bd.Copy_ID,
-            bk.Title,
-            bk.ISBN,
-            b.User_ID,
-            u.Full_Name,
-            u.Email,
-            u.Contact_Number,
-            bd.Due_Date,
-            bd.Return_Date,
-            f.Fine_Amount,
-            f.Fine_Date,
-            f.Payment_Status
-       FROM FINE f
-       INNER JOIN BORROWING_DETAIL bd ON f.Detail_ID = bd.Detail_ID
-       INNER JOIN BORROWING b ON bd.Borrowing_ID = b.Borrowing_ID
-       INNER JOIN BOOK_COPY bc ON bd.Copy_ID = bc.Copy_ID
-       INNER JOIN BOOK bk ON bc.Book_ID = bk.Book_ID
-       INNER JOIN \`USER\` u ON b.User_ID = u.User_ID
-      WHERE f.Fine_ID = ?
+    `SELECT FINE.Fine_ID,
+            FINE.Detail_ID,
+            BORROWING_DETAIL.Borrowing_ID,
+            BORROWING_DETAIL.Copy_ID,
+            BOOK.Title,
+            BOOK.ISBN,
+            BORROWING.User_ID,
+            USER.Full_Name,
+            USER.Email,
+            USER.Contact_Number,
+            BORROWING_DETAIL.Due_Date,
+            BORROWING_DETAIL.Return_Date,
+            FINE.Fine_Amount,
+            FINE.Fine_Date,
+            FINE.Payment_Status
+       FROM FINE
+       INNER JOIN BORROWING_DETAIL ON FINE.Detail_ID = BORROWING_DETAIL.Detail_ID
+       INNER JOIN BORROWING ON BORROWING_DETAIL.Borrowing_ID = BORROWING.Borrowing_ID
+       INNER JOIN BOOK_COPY ON BORROWING_DETAIL.Copy_ID = BOOK_COPY.Copy_ID
+       INNER JOIN BOOK ON BOOK_COPY.Book_ID = BOOK.Book_ID
+       INNER JOIN USER ON BORROWING.User_ID = USER.User_ID
+      WHERE FINE.Fine_ID = ?
       LIMIT 1`,
     [fineId]
   )
@@ -122,27 +122,27 @@ export async function getFineById(fineId: number): Promise<FineRecord | null> {
 
 export async function getActiveOverdueLoans(): Promise<ActiveOverdueLoanItem[]> {
   const [rows] = await db.execute<OverdueActiveRow[]>(
-    `SELECT bd.Detail_ID,
-            bd.Borrowing_ID,
-            bd.Copy_ID,
-            bk.Title,
-            bk.ISBN,
-            b.User_ID,
-            u.Full_Name,
-            u.Email,
-            u.Contact_Number,
-            b.Borrowing_Date,
-            bd.Due_Date
-       FROM BORROWING_DETAIL bd
-       INNER JOIN BORROWING b ON bd.Borrowing_ID = b.Borrowing_ID
-       INNER JOIN BOOK_COPY bc ON bd.Copy_ID = bc.Copy_ID
-       INNER JOIN BOOK bk ON bc.Book_ID = bk.Book_ID
-       INNER JOIN \`USER\` u ON b.User_ID = u.User_ID
-      WHERE b.Borrowing_Status = 'Approved'
-        AND bd.Return_Date IS NULL
-        AND bd.Due_Date IS NOT NULL
-        AND bd.Due_Date < CURDATE()
-      ORDER BY bd.Due_Date ASC`
+    `SELECT BORROWING_DETAIL.Detail_ID,
+            BORROWING_DETAIL.Borrowing_ID,
+            BORROWING_DETAIL.Copy_ID,
+            BOOK.Title,
+            BOOK.ISBN,
+            BORROWING.User_ID,
+            USER.Full_Name,
+            USER.Email,
+            USER.Contact_Number,
+            BORROWING.Borrowing_Date,
+            BORROWING_DETAIL.Due_Date
+       FROM BORROWING_DETAIL
+       INNER JOIN BORROWING ON BORROWING_DETAIL.Borrowing_ID = BORROWING.Borrowing_ID
+       INNER JOIN BOOK_COPY ON BORROWING_DETAIL.Copy_ID = BOOK_COPY.Copy_ID
+       INNER JOIN BOOK ON BOOK_COPY.Book_ID = BOOK.Book_ID
+       INNER JOIN USER ON BORROWING.User_ID = USER.User_ID
+      WHERE BORROWING.Borrowing_Status = 'Approved'
+        AND BORROWING_DETAIL.Return_Date IS NULL
+        AND BORROWING_DETAIL.Due_Date IS NOT NULL
+        AND BORROWING_DETAIL.Due_Date < CURDATE()
+      ORDER BY BORROWING_DETAIL.Due_Date ASC`
   )
 
   return rows.map((r) => {
@@ -169,27 +169,27 @@ export async function getActiveOverdueLoanByDetailId(
   detailId: number
 ): Promise<ActiveOverdueLoanItem | null> {
   const [rows] = await db.execute<OverdueActiveRow[]>(
-    `SELECT bd.Detail_ID,
-            bd.Borrowing_ID,
-            bd.Copy_ID,
-            bk.Title,
-            bk.ISBN,
-            b.User_ID,
-            u.Full_Name,
-            u.Email,
-            u.Contact_Number,
-            b.Borrowing_Date,
-            bd.Due_Date
-       FROM BORROWING_DETAIL bd
-       INNER JOIN BORROWING b ON bd.Borrowing_ID = b.Borrowing_ID
-       INNER JOIN BOOK_COPY bc ON bd.Copy_ID = bc.Copy_ID
-       INNER JOIN BOOK bk ON bc.Book_ID = bk.Book_ID
-       INNER JOIN \`USER\` u ON b.User_ID = u.User_ID
-      WHERE bd.Detail_ID = ?
-        AND b.Borrowing_Status = 'Approved'
-        AND bd.Return_Date IS NULL
-        AND bd.Due_Date IS NOT NULL
-        AND bd.Due_Date < CURDATE()
+    `SELECT BORROWING_DETAIL.Detail_ID,
+            BORROWING_DETAIL.Borrowing_ID,
+            BORROWING_DETAIL.Copy_ID,
+            BOOK.Title,
+            BOOK.ISBN,
+            BORROWING.User_ID,
+            USER.Full_Name,
+            USER.Email,
+            USER.Contact_Number,
+            BORROWING.Borrowing_Date,
+            BORROWING_DETAIL.Due_Date
+       FROM BORROWING_DETAIL
+       INNER JOIN BORROWING ON BORROWING_DETAIL.Borrowing_ID = BORROWING.Borrowing_ID
+       INNER JOIN BOOK_COPY ON BORROWING_DETAIL.Copy_ID = BOOK_COPY.Copy_ID
+       INNER JOIN BOOK ON BOOK_COPY.Book_ID = BOOK.Book_ID
+       INNER JOIN USER ON BORROWING.User_ID = USER.User_ID
+      WHERE BORROWING_DETAIL.Detail_ID = ?
+        AND BORROWING.Borrowing_Status = 'Approved'
+        AND BORROWING_DETAIL.Return_Date IS NULL
+        AND BORROWING_DETAIL.Due_Date IS NOT NULL
+        AND BORROWING_DETAIL.Due_Date < CURDATE()
       LIMIT 1`,
     [detailId]
   )

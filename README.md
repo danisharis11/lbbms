@@ -126,7 +126,7 @@ lbbms/
 │   ├── (auth)/                   # /login, /register
 │   ├── (member)/                 # /catalog, /my-borrowings, /profile
 │   └── (admin)/admin/            # /admin, /books, /borrowings, /extensions, /fines, /reports
-├── dal/
+├── db/
 │   ├── db.ts                     # server-only HMR-safe mysql2 Pool + withTransaction()
 │   └── errors.ts                 # Maps MySQL error codes (1062, 1451, 1452, 3819, 45000)
 ├── lib/
@@ -137,7 +137,7 @@ lbbms/
 │   ├── ui/                       # Official shadcn/ui components
 │   ├── shared/                   # StatusBadge, BookCover, QuotaMeter, ConfirmDialog, EmptyState, ThemeToggle
 │   └── layout/                   # MemberNavbar & collapsible AdminShell sidebar
-└── features/                     # Self-contained domain modules (types, schemas, dal, actions, components)
+└── features/                     # Self-contained domain modules (types, schemas, queries, actions, components)
     ├── auth/
     ├── catalog/
     ├── borrowing/
@@ -148,9 +148,9 @@ lbbms/
 
 ---
 
-## 6. Email Notification Behavior (Dual-Mode Nodemailer)
+## 6. Email Notification Behavior (Local Mailpit + Resend / SMTP Fallback)
 
 When an overdue copy is returned or an Administrator clicks **Send Notice / Send Warning** in `/admin/fines`:
-1. **Configured SMTP:** If `SMTP_HOST`, `SMTP_USER`, and `SMTP_PASS` are set in `.env.local` (e.g. Gmail App Password or Mailtrap), the real email is delivered via SMTP.
-2. **Ethereal Test Fallback:** If SMTP env vars are empty and internet is available, an ephemeral Ethereal preview email is generated and a clickable **Open Preview** button appears in the toast notification.
-3. **Offline Safe Fallback:** If offline during a live classroom presentation, the email payload is cleanly logged in the server terminal so the transaction never fails.
+1. **Local Mailpit Inbox (100% Offline Classroom Demo):** Run `mailpit` in a terminal with `SMTP_HOST=127.0.0.1` and `SMTP_PORT=1025` in `.env.local`. Emails arrive instantly in the local web inbox at `http://localhost:8025` (and a clickable **Open Preview** button appears in the UI toast).
+2. **Resend HTTPS API / Remote SMTP:** If `RESEND_API_KEY` or remote `SMTP_*` credentials are configured in `.env.local`, real emails are sent to external inboxes.
+3. **Offline Safe Fallback:** If no mail server is running, the email payload is cleanly logged in the server terminal so the transaction never fails.

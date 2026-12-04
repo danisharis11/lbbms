@@ -1,9 +1,9 @@
-import { requireUser } from "@/features/auth/dal/session"
+import { requireUser } from "@/features/auth/session"
 import {
   getMemberBorrowings,
   getMemberEligibility,
-} from "@/features/borrowing/dal/borrowing.queries"
-import { getMemberExtensionRequests } from "@/features/extensions/dal/extension.queries"
+} from "@/features/borrowing/queries/borrowing.queries"
+import { getMemberExtensionRequests } from "@/features/extensions/queries/extension.queries"
 import { MemberBorrowingsView } from "@/features/borrowing/components/member-borrowings-view"
 
 export default async function MyBorrowingsPage() {

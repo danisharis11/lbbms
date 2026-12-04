@@ -5,7 +5,7 @@ import type {
   ResultSetHeader,
   RowDataPacket,
 } from "mysql2/promise"
-import { db, withTransaction } from "@/dal/db"
+import { db, withTransaction } from "@/db/db"
 import {
   calculateFineAmount,
   calculateOverdueDays,
@@ -67,44 +67,44 @@ async function queryEligibility(
   const [rows] = await executor.execute<EligibilityCountRow[]>(
     `SELECT
        (SELECT COUNT(*)
-          FROM BORROWING_DETAIL bd
-          INNER JOIN BORROWING b ON bd.Borrowing_ID = b.Borrowing_ID
-         WHERE b.User_ID = ?
-           AND b.Borrowing_Status = 'Approved'
-           AND bd.Return_Date IS NULL) AS active_borrowed,
+          FROM BORROWING_DETAIL
+          INNER JOIN BORROWING ON BORROWING_DETAIL.Borrowing_ID = BORROWING.Borrowing_ID
+         WHERE BORROWING.User_ID = ?
+           AND BORROWING.Borrowing_Status = 'Approved'
+           AND BORROWING_DETAIL.Return_Date IS NULL) AS active_borrowed,
        (SELECT COUNT(*)
-          FROM BORROWING_DETAIL bd
-          INNER JOIN BORROWING b ON bd.Borrowing_ID = b.Borrowing_ID
-         WHERE b.User_ID = ?
-           AND b.Borrowing_Status = 'Pending') AS pending_requested,
+          FROM BORROWING_DETAIL
+          INNER JOIN BORROWING ON BORROWING_DETAIL.Borrowing_ID = BORROWING.Borrowing_ID
+         WHERE BORROWING.User_ID = ?
+           AND BORROWING.Borrowing_Status = 'Pending') AS pending_requested,
        (SELECT COUNT(*)
-          FROM BORROWING_DETAIL bd
-          INNER JOIN BORROWING b ON bd.Borrowing_ID = b.Borrowing_ID
-         WHERE b.User_ID = ?
-           AND b.Borrowing_Status = 'Approved'
-           AND bd.Return_Date IS NULL
-           AND bd.Due_Date < CURDATE()) AS overdue_count,
+          FROM BORROWING_DETAIL
+          INNER JOIN BORROWING ON BORROWING_DETAIL.Borrowing_ID = BORROWING.Borrowing_ID
+         WHERE BORROWING.User_ID = ?
+           AND BORROWING.Borrowing_Status = 'Approved'
+           AND BORROWING_DETAIL.Return_Date IS NULL
+           AND BORROWING_DETAIL.Due_Date < CURDATE()) AS overdue_count,
        (SELECT COUNT(*)
-          FROM FINE f
-          INNER JOIN BORROWING_DETAIL bd ON f.Detail_ID = bd.Detail_ID
-          INNER JOIN BORROWING b ON bd.Borrowing_ID = b.Borrowing_ID
-         WHERE b.User_ID = ?
-           AND f.Payment_Status = 'Unpaid') AS unpaid_fine_count,
-       (SELECT COALESCE(SUM(f.Fine_Amount), 0)
-          FROM FINE f
-          INNER JOIN BORROWING_DETAIL bd ON f.Detail_ID = bd.Detail_ID
-          INNER JOIN BORROWING b ON bd.Borrowing_ID = b.Borrowing_ID
-         WHERE b.User_ID = ?
-           AND f.Payment_Status = 'Unpaid') AS unpaid_fine_total`,
+          FROM FINE
+          INNER JOIN BORROWING_DETAIL ON FINE.Detail_ID = BORROWING_DETAIL.Detail_ID
+          INNER JOIN BORROWING ON BORROWING_DETAIL.Borrowing_ID = BORROWING.Borrowing_ID
+         WHERE BORROWING.User_ID = ?
+           AND FINE.Payment_Status = 'Unpaid') AS unpaid_fine_count,
+       (SELECT COALESCE(SUM(FINE.Fine_Amount), 0)
+          FROM FINE
+          INNER JOIN BORROWING_DETAIL ON FINE.Detail_ID = BORROWING_DETAIL.Detail_ID
+          INNER JOIN BORROWING ON BORROWING_DETAIL.Borrowing_ID = BORROWING.Borrowing_ID
+         WHERE BORROWING.User_ID = ?
+           AND FINE.Payment_Status = 'Unpaid') AS unpaid_fine_total`,
     [userId, userId, userId, userId, userId]
   )
 
-  const r = rows[0]
-  const activeBorrowedCount = Number(r?.active_borrowed ?? 0)
-  const pendingRequestCount = Number(r?.pending_requested ?? 0)
-  const overdueCount = Number(r?.overdue_count ?? 0)
-  const unpaidFineCount = Number(r?.unpaid_fine_count ?? 0)
-  const unpaidFineTotal = Number(r?.unpaid_fine_total ?? 0)
+  const eligibilityRow = rows[0]
+  const activeBorrowedCount = Number(eligibilityRow?.active_borrowed ?? 0)
+  const pendingRequestCount = Number(eligibilityRow?.pending_requested ?? 0)
+  const overdueCount = Number(eligibilityRow?.overdue_count ?? 0)
+  const unpaidFineCount = Number(eligibilityRow?.unpaid_fine_count ?? 0)
+  const unpaidFineTotal = Number(eligibilityRow?.unpaid_fine_total ?? 0)
   const usedQuota = activeBorrowedCount + pendingRequestCount
   const remainingQuota = Math.max(0, MAX_BORROWING_LIMIT - usedQuota)
 
@@ -132,9 +132,10 @@ async function queryEligibility(
 }
 
 export async function getMemberEligibility(
-  userId: number
+  userId: number,
+  executor: Pick<Pool, "execute"> | Pick<PoolConnection, "execute"> = db
 ): Promise<MemberEligibility> {
-  return queryEligibility(db, userId)
+  return queryEligibility(executor, userId)
 }
 
 async function hydrateBorrowings(
@@ -142,82 +143,82 @@ async function hydrateBorrowings(
 ): Promise<BorrowingRecord[]> {
   if (headers.length === 0) return []
 
-  const ids = headers.map((h) => h.Borrowing_ID)
+  const ids = headers.map((header) => header.Borrowing_ID)
   const placeholders = ids.map(() => "?").join(",")
 
   const [details] = await db.execute<BorrowingDetailRow[]>(
-    `SELECT bd.Detail_ID,
-            bd.Borrowing_ID,
-            bd.Copy_ID,
-            bk.Book_ID,
-            bk.Title,
-            bk.Author,
-            c.Category_Name,
-            bk.ISBN,
-            bc.Availability_Status,
-            bd.Due_Date,
-            bd.Return_Date,
-            (SELECT er.Extension_ID
-               FROM EXTENSION_REQUEST er
-              WHERE er.Detail_ID = bd.Detail_ID
-                AND er.Approval_Status = 'Pending'
+    `SELECT BORROWING_DETAIL.Detail_ID,
+            BORROWING_DETAIL.Borrowing_ID,
+            BORROWING_DETAIL.Copy_ID,
+            BOOK.Book_ID,
+            BOOK.Title,
+            BOOK.Author,
+            CATEGORY.Category_Name,
+            BOOK.ISBN,
+            BOOK_COPY.Availability_Status,
+            BORROWING_DETAIL.Due_Date,
+            BORROWING_DETAIL.Return_Date,
+            (SELECT EXTENSION_REQUEST.Extension_ID
+               FROM EXTENSION_REQUEST
+              WHERE EXTENSION_REQUEST.Detail_ID = BORROWING_DETAIL.Detail_ID
+                AND EXTENSION_REQUEST.Approval_Status = 'Pending'
               LIMIT 1) AS Pending_Extension_ID,
-            f.Fine_ID,
-            f.Fine_Amount,
-            f.Payment_Status
-       FROM BORROWING_DETAIL bd
-       INNER JOIN BOOK_COPY bc ON bd.Copy_ID = bc.Copy_ID
-       INNER JOIN BOOK bk ON bc.Book_ID = bk.Book_ID
-       INNER JOIN CATEGORY c ON bk.Category_ID = c.Category_ID
-       LEFT JOIN FINE f ON f.Detail_ID = bd.Detail_ID
-      WHERE bd.Borrowing_ID IN (${placeholders})
-      ORDER BY bd.Detail_ID ASC`,
+            FINE.Fine_ID,
+            FINE.Fine_Amount,
+            FINE.Payment_Status
+       FROM BORROWING_DETAIL
+       INNER JOIN BOOK_COPY ON BORROWING_DETAIL.Copy_ID = BOOK_COPY.Copy_ID
+       INNER JOIN BOOK ON BOOK_COPY.Book_ID = BOOK.Book_ID
+       INNER JOIN CATEGORY ON BOOK.Category_ID = CATEGORY.Category_ID
+       LEFT JOIN FINE ON FINE.Detail_ID = BORROWING_DETAIL.Detail_ID
+      WHERE BORROWING_DETAIL.Borrowing_ID IN (${placeholders})
+      ORDER BY BORROWING_DETAIL.Detail_ID ASC`,
     ids
   )
 
   const itemsByBorrowing = new Map<number, BorrowingDetailItem[]>()
-  for (const d of details) {
-    const refDate = d.Return_Date ?? getTodayISO()
+  for (const detail of details) {
+    const referenceDate = detail.Return_Date ?? getTodayISO()
     const overdueDays =
-      d.Due_Date ? calculateOverdueDays(d.Due_Date, refDate) : 0
-    const isOverdue = !d.Return_Date && overdueDays > 0
+      detail.Due_Date ? calculateOverdueDays(detail.Due_Date, referenceDate) : 0
+    const isOverdue = !detail.Return_Date && overdueDays > 0
 
-    const list = itemsByBorrowing.get(d.Borrowing_ID) ?? []
+    const list = itemsByBorrowing.get(detail.Borrowing_ID) ?? []
     list.push({
-      detailId: d.Detail_ID,
-      borrowingId: d.Borrowing_ID,
-      copyId: d.Copy_ID,
-      bookId: d.Book_ID,
-      bookTitle: d.Title,
-      bookAuthor: d.Author,
-      categoryName: d.Category_Name,
-      isbn: d.ISBN,
-      copyStatus: d.Availability_Status,
-      dueDate: d.Due_Date,
-      returnDate: d.Return_Date,
+      detailId: detail.Detail_ID,
+      borrowingId: detail.Borrowing_ID,
+      copyId: detail.Copy_ID,
+      bookId: detail.Book_ID,
+      bookTitle: detail.Title,
+      bookAuthor: detail.Author,
+      categoryName: detail.Category_Name,
+      isbn: detail.ISBN,
+      copyStatus: detail.Availability_Status,
+      dueDate: detail.Due_Date,
+      returnDate: detail.Return_Date,
       overdueDays,
       isOverdue,
-      pendingExtensionId: d.Pending_Extension_ID,
-      fineId: d.Fine_ID,
-      fineAmount: d.Fine_Amount !== null ? Number(d.Fine_Amount) : null,
-      finePaymentStatus: d.Payment_Status,
+      pendingExtensionId: detail.Pending_Extension_ID,
+      fineId: detail.Fine_ID,
+      fineAmount: detail.Fine_Amount !== null ? Number(detail.Fine_Amount) : null,
+      finePaymentStatus: detail.Payment_Status,
     })
-    itemsByBorrowing.set(d.Borrowing_ID, list)
+    itemsByBorrowing.set(detail.Borrowing_ID, list)
   }
 
-  return headers.map((h) => ({
-    borrowingId: h.Borrowing_ID,
-    userId: h.User_ID,
-    memberName: h.Member_Name,
-    memberEmail: h.Member_Email,
-    memberContact: h.Member_Contact,
-    adminId: h.Admin_ID,
-    adminName: h.Admin_Name,
-    requestDate: h.Request_Date,
-    approvalDate: h.Approval_Date,
-    borrowingDate: h.Borrowing_Date,
-    borrowingStatus: h.Borrowing_Status,
-    items: itemsByBorrowing.get(h.Borrowing_ID) ?? [],
+  return headers.map((header) => ({
+    borrowingId: header.Borrowing_ID,
+    userId: header.User_ID,
+    memberName: header.Member_Name,
+    memberEmail: header.Member_Email,
+    memberContact: header.Member_Contact,
+    adminId: header.Admin_ID,
+    adminName: header.Admin_Name,
+    requestDate: header.Request_Date,
+    approvalDate: header.Approval_Date,
+    borrowingDate: header.Borrowing_Date,
+    borrowingStatus: header.Borrowing_Status,
+    items: itemsByBorrowing.get(header.Borrowing_ID) ?? [],
   }))
 }
 
@@ -225,22 +226,22 @@ export async function getMemberBorrowings(
   userId: number
 ): Promise<BorrowingRecord[]> {
   const [headers] = await db.execute<BorrowingHeaderRow[]>(
-    `SELECT b.Borrowing_ID,
-            b.User_ID,
-            u.Full_Name AS Member_Name,
-            u.Email AS Member_Email,
-            u.Contact_Number AS Member_Contact,
-            b.Admin_ID,
-            a.Full_Name AS Admin_Name,
-            b.Request_Date,
-            b.Approval_Date,
-            b.Borrowing_Date,
-            b.Borrowing_Status
-       FROM BORROWING b
-       INNER JOIN \`USER\` u ON b.User_ID = u.User_ID
-       LEFT JOIN \`USER\` a ON b.Admin_ID = a.User_ID
-      WHERE b.User_ID = ?
-      ORDER BY b.Borrowing_ID DESC`,
+    `SELECT BORROWING.Borrowing_ID,
+            BORROWING.User_ID,
+            member_user.Full_Name AS Member_Name,
+            member_user.Email AS Member_Email,
+            member_user.Contact_Number AS Member_Contact,
+            BORROWING.Admin_ID,
+            admin_user.Full_Name AS Admin_Name,
+            BORROWING.Request_Date,
+            BORROWING.Approval_Date,
+            BORROWING.Borrowing_Date,
+            BORROWING.Borrowing_Status
+       FROM BORROWING
+       INNER JOIN USER AS member_user ON BORROWING.User_ID = member_user.User_ID
+       LEFT JOIN USER AS admin_user ON BORROWING.Admin_ID = admin_user.User_ID
+      WHERE BORROWING.User_ID = ?
+      ORDER BY BORROWING.Borrowing_ID DESC`,
     [userId]
   )
   return hydrateBorrowings(headers)
@@ -248,22 +249,22 @@ export async function getMemberBorrowings(
 
 export async function getAllBorrowings(): Promise<BorrowingRecord[]> {
   const [headers] = await db.execute<BorrowingHeaderRow[]>(
-    `SELECT b.Borrowing_ID,
-            b.User_ID,
-            u.Full_Name AS Member_Name,
-            u.Email AS Member_Email,
-            u.Contact_Number AS Member_Contact,
-            b.Admin_ID,
-            a.Full_Name AS Admin_Name,
-            b.Request_Date,
-            b.Approval_Date,
-            b.Borrowing_Date,
-            b.Borrowing_Status
-       FROM BORROWING b
-       INNER JOIN \`USER\` u ON b.User_ID = u.User_ID
-       LEFT JOIN \`USER\` a ON b.Admin_ID = a.User_ID
-      ORDER BY FIELD(b.Borrowing_Status, 'Pending', 'Approved', 'Returned', 'Rejected', 'Cancelled'),
-               b.Borrowing_ID DESC`
+    `SELECT BORROWING.Borrowing_ID,
+            BORROWING.User_ID,
+            member_user.Full_Name AS Member_Name,
+            member_user.Email AS Member_Email,
+            member_user.Contact_Number AS Member_Contact,
+            BORROWING.Admin_ID,
+            admin_user.Full_Name AS Admin_Name,
+            BORROWING.Request_Date,
+            BORROWING.Approval_Date,
+            BORROWING.Borrowing_Date,
+            BORROWING.Borrowing_Status
+       FROM BORROWING
+       INNER JOIN USER AS member_user ON BORROWING.User_ID = member_user.User_ID
+       LEFT JOIN USER AS admin_user ON BORROWING.Admin_ID = admin_user.User_ID
+      ORDER BY FIELD(BORROWING.Borrowing_Status, 'Pending', 'Approved', 'Returned', 'Rejected', 'Cancelled'),
+               BORROWING.Borrowing_ID DESC`
   )
   return hydrateBorrowings(headers)
 }
@@ -274,9 +275,9 @@ export async function submitBorrowingTransaction(
 ): Promise<number> {
   const uniqueCopyIds = Array.from(new Set(rawCopyIds))
 
-  return withTransaction(async (conn) => {
+  return withTransaction(async (connection) => {
     // 1. Check Business Rules 1 & 4 inside transaction
-    const eligibility = await queryEligibility(conn, userId)
+    const eligibility = await queryEligibility(connection, userId)
     if (eligibility.isBlocked) {
       throw new Error(eligibility.blockReasons.join(" "))
     }
@@ -288,7 +289,7 @@ export async function submitBorrowingTransaction(
 
     // 2. Lock requested BOOK_COPY rows and ensure all are Available (Rule 3)
     const placeholders = uniqueCopyIds.map(() => "?").join(",")
-    const [copies] = await conn.execute<
+    const [copies] = await connection.execute<
       (RowDataPacket & { Copy_ID: number; Availability_Status: string })[]
     >(
       `SELECT Copy_ID, Availability_Status
@@ -302,24 +303,43 @@ export async function submitBorrowingTransaction(
       throw new Error("One or more selected book copies no longer exist.")
     }
 
-    const unavailable = copies.find((c) => c.Availability_Status !== "Available")
-    if (unavailable) {
+    const unavailableCopy = copies.find((copy) => copy.Availability_Status !== "Available")
+    if (unavailableCopy) {
       throw new Error(
-        `Copy #${unavailable.Copy_ID} is no longer available. Please refresh the catalog.`
+        `Copy #${unavailableCopy.Copy_ID} is no longer available. Please refresh the catalog.`
+      )
+    }
+
+    // Prevent the same member from submitting duplicate pending requests for the same copy
+    const [existingPending] = await connection.execute<
+      (RowDataPacket & { Copy_ID: number })[]
+    >(
+      `SELECT BORROWING_DETAIL.Copy_ID
+         FROM BORROWING_DETAIL
+         INNER JOIN BORROWING ON BORROWING_DETAIL.Borrowing_ID = BORROWING.Borrowing_ID
+        WHERE BORROWING.User_ID = ?
+          AND BORROWING.Borrowing_Status = 'Pending'
+          AND BORROWING_DETAIL.Copy_ID IN (${placeholders})
+        LIMIT 1`,
+      [userId, ...uniqueCopyIds]
+    )
+    if (existingPending[0]) {
+      throw new Error(
+        `You already have a pending borrowing request for Copy #${existingPending[0].Copy_ID}.`
       )
     }
 
     // 3. Insert BORROWING header (Pending, Admin_ID = NULL)
-    const [borrowingRes] = await conn.execute<ResultSetHeader>(
+    const [borrowingResult] = await connection.execute<ResultSetHeader>(
       `INSERT INTO BORROWING (User_ID, Admin_ID, Request_Date, Approval_Date, Borrowing_Date, Borrowing_Status)
        VALUES (?, NULL, CURDATE(), NULL, NULL, 'Pending')`,
       [userId]
     )
-    const borrowingId = borrowingRes.insertId
+    const borrowingId = borrowingResult.insertId
 
     // 4. Insert associative BORROWING_DETAIL rows (also checked by MySQL trigger!)
     for (const copyId of uniqueCopyIds) {
-      await conn.execute(
+      await connection.execute(
         `INSERT INTO BORROWING_DETAIL (Borrowing_ID, Copy_ID, Due_Date, Return_Date)
          VALUES (?, ?, NULL, NULL)`,
         [borrowingId, copyId]
@@ -334,8 +354,8 @@ export async function cancelPendingBorrowingTransaction(
   userId: number,
   borrowingId: number
 ): Promise<void> {
-  await withTransaction(async (conn) => {
-    const [rows] = await conn.execute<
+  await withTransaction(async (connection) => {
+    const [rows] = await connection.execute<
       (RowDataPacket & { User_ID: number; Borrowing_Status: BorrowingStatus })[]
     >(
       `SELECT User_ID, Borrowing_Status
@@ -354,7 +374,7 @@ export async function cancelPendingBorrowingTransaction(
       )
     }
 
-    await conn.execute(
+    await connection.execute(
       `UPDATE BORROWING SET Borrowing_Status = 'Cancelled' WHERE Borrowing_ID = ?`,
       [borrowingId]
     )
@@ -365,8 +385,8 @@ export async function approveBorrowingTransaction(
   adminId: number,
   borrowingId: number
 ): Promise<void> {
-  await withTransaction(async (conn) => {
-    const [bRows] = await conn.execute<
+  await withTransaction(async (connection) => {
+    const [borrowingRows] = await connection.execute<
       (RowDataPacket & { User_ID: number; Borrowing_Status: BorrowingStatus })[]
     >(
       `SELECT User_ID, Borrowing_Status
@@ -375,7 +395,7 @@ export async function approveBorrowingTransaction(
           FOR UPDATE`,
       [borrowingId]
     )
-    const borrowing = bRows[0]
+    const borrowing = borrowingRows[0]
     if (!borrowing) {
       throw new Error("Borrowing request not found.")
     }
@@ -384,7 +404,7 @@ export async function approveBorrowingTransaction(
     }
 
     // Re-check member eligibility (Rule 4)
-    const eligibility = await queryEligibility(conn, borrowing.User_ID)
+    const eligibility = await queryEligibility(connection, borrowing.User_ID)
     if (eligibility.isBlocked) {
       throw new Error(
         `Cannot approve: member currently has overdue books or unpaid fines (${eligibility.blockReasons.join(" ")}).`
@@ -392,17 +412,19 @@ export async function approveBorrowingTransaction(
     }
 
     // Lock child copies and verify concurrency safety (Rules 3 & 7)
-    const [detailRows] = await conn.execute<
+    const [detailRows] = await connection.execute<
       (RowDataPacket & {
         Detail_ID: number
         Copy_ID: number
         Availability_Status: string
       })[]
     >(
-      `SELECT bd.Detail_ID, bd.Copy_ID, bc.Availability_Status
-         FROM BORROWING_DETAIL bd
-         INNER JOIN BOOK_COPY bc ON bd.Copy_ID = bc.Copy_ID
-        WHERE bd.Borrowing_ID = ?
+      `SELECT BORROWING_DETAIL.Detail_ID,
+              BORROWING_DETAIL.Copy_ID,
+              BOOK_COPY.Availability_Status
+         FROM BORROWING_DETAIL
+         INNER JOIN BOOK_COPY ON BORROWING_DETAIL.Copy_ID = BOOK_COPY.Copy_ID
+        WHERE BORROWING_DETAIL.Borrowing_ID = ?
           FOR UPDATE`,
       [borrowingId]
     )
@@ -417,16 +439,18 @@ export async function approveBorrowingTransaction(
           `Cannot approve: Copy #${item.Copy_ID} is already Borrowed by another active loan (Rule 3 & Rule 7).`
         )
       }
-      const [conflict] = await conn.execute<(RowDataPacket & { cnt: number })[]>(
-        `SELECT COUNT(*) AS cnt
-           FROM BORROWING_DETAIL bd
-           INNER JOIN BORROWING b ON bd.Borrowing_ID = b.Borrowing_ID
-          WHERE bd.Copy_ID = ?
-            AND b.Borrowing_Status = 'Approved'
-            AND bd.Return_Date IS NULL`,
+      const [conflictRows] = await connection.execute<
+        (RowDataPacket & { active_count: number })[]
+      >(
+        `SELECT COUNT(*) AS active_count
+           FROM BORROWING_DETAIL
+           INNER JOIN BORROWING ON BORROWING_DETAIL.Borrowing_ID = BORROWING.Borrowing_ID
+          WHERE BORROWING_DETAIL.Copy_ID = ?
+            AND BORROWING.Borrowing_Status = 'Approved'
+            AND BORROWING_DETAIL.Return_Date IS NULL`,
         [item.Copy_ID]
       )
-      if (Number(conflict[0]?.cnt ?? 0) > 0) {
+      if (Number(conflictRows[0]?.active_count ?? 0) > 0) {
         throw new Error(
           `Cannot approve: Copy #${item.Copy_ID} already has an active borrowing record.`
         )
@@ -434,7 +458,7 @@ export async function approveBorrowingTransaction(
     }
 
     // Approve borrowing header
-    await conn.execute(
+    await connection.execute(
       `UPDATE BORROWING
           SET Admin_ID = ?,
               Approval_Date = CURDATE(),
@@ -445,16 +469,16 @@ export async function approveBorrowingTransaction(
     )
 
     // Assign 14-day due date per copy (Rule 2) and flip copy status to Borrowed (Rule 3)
-    await conn.execute(
+    await connection.execute(
       `UPDATE BORROWING_DETAIL
           SET Due_Date = DATE_ADD(CURDATE(), INTERVAL ? DAY)
         WHERE Borrowing_ID = ?`,
       [STANDARD_BORROWING_DAYS, borrowingId]
     )
 
-    const copyIds = detailRows.map((d) => d.Copy_ID)
+    const copyIds = detailRows.map((detail) => detail.Copy_ID)
     const placeholders = copyIds.map(() => "?").join(",")
-    await conn.execute(
+    await connection.execute(
       `UPDATE BOOK_COPY
           SET Availability_Status = 'Borrowed'
         WHERE Copy_ID IN (${placeholders})`,
@@ -467,8 +491,8 @@ export async function rejectBorrowingTransaction(
   adminId: number,
   borrowingId: number
 ): Promise<void> {
-  await withTransaction(async (conn) => {
-    const [rows] = await conn.execute<
+  await withTransaction(async (connection) => {
+    const [rows] = await connection.execute<
       (RowDataPacket & { Borrowing_Status: BorrowingStatus })[]
     >(
       `SELECT Borrowing_Status FROM BORROWING WHERE Borrowing_ID = ? FOR UPDATE`,
@@ -481,7 +505,7 @@ export async function rejectBorrowingTransaction(
       throw new Error("Only pending requests can be rejected.")
     }
 
-    await conn.execute(
+    await connection.execute(
       `UPDATE BORROWING
           SET Admin_ID = ?,
               Approval_Date = CURDATE(),
@@ -507,8 +531,8 @@ export interface ReturnCopyResult {
 export async function returnBookCopyTransaction(
   detailId: number
 ): Promise<ReturnCopyResult> {
-  return withTransaction(async (conn) => {
-    const [rows] = await conn.execute<
+  return withTransaction(async (connection) => {
+    const [rows] = await connection.execute<
       (RowDataPacket & {
         Detail_ID: number
         Borrowing_ID: number
@@ -521,21 +545,21 @@ export async function returnBookCopyTransaction(
         Member_Email: string
       })[]
     >(
-      `SELECT bd.Detail_ID,
-              bd.Borrowing_ID,
-              bd.Copy_ID,
-              bd.Due_Date,
-              bd.Return_Date,
-              b.Borrowing_Status,
-              bk.Title,
-              u.Full_Name AS Member_Name,
-              u.Email AS Member_Email
-         FROM BORROWING_DETAIL bd
-         INNER JOIN BORROWING b ON bd.Borrowing_ID = b.Borrowing_ID
-         INNER JOIN BOOK_COPY bc ON bd.Copy_ID = bc.Copy_ID
-         INNER JOIN BOOK bk ON bc.Book_ID = bk.Book_ID
-         INNER JOIN \`USER\` u ON b.User_ID = u.User_ID
-        WHERE bd.Detail_ID = ?
+      `SELECT BORROWING_DETAIL.Detail_ID,
+              BORROWING_DETAIL.Borrowing_ID,
+              BORROWING_DETAIL.Copy_ID,
+              BORROWING_DETAIL.Due_Date,
+              BORROWING_DETAIL.Return_Date,
+              BORROWING.Borrowing_Status,
+              BOOK.Title,
+              USER.Full_Name AS Member_Name,
+              USER.Email AS Member_Email
+         FROM BORROWING_DETAIL
+         INNER JOIN BORROWING ON BORROWING_DETAIL.Borrowing_ID = BORROWING.Borrowing_ID
+         INNER JOIN BOOK_COPY ON BORROWING_DETAIL.Copy_ID = BOOK_COPY.Copy_ID
+         INNER JOIN BOOK ON BOOK_COPY.Book_ID = BOOK.Book_ID
+         INNER JOIN USER ON BORROWING.User_ID = USER.User_ID
+        WHERE BORROWING_DETAIL.Detail_ID = ?
           FOR UPDATE`,
       [detailId]
     )
@@ -554,19 +578,19 @@ export async function returnBookCopyTransaction(
     const fineAmount = calculateFineAmount(overdueDays)
 
     // 1. Record Return_Date
-    await conn.execute(
+    await connection.execute(
       `UPDATE BORROWING_DETAIL SET Return_Date = CURDATE() WHERE Detail_ID = ?`,
       [detailId]
     )
 
     // 2. Restore BOOK_COPY to Available
-    await conn.execute(
+    await connection.execute(
       `UPDATE BOOK_COPY SET Availability_Status = 'Available' WHERE Copy_ID = ?`,
       [item.Copy_ID]
     )
 
     // 3. Reject any still-pending extension request on this returned copy
-    await conn.execute(
+    await connection.execute(
       `UPDATE EXTENSION_REQUEST
           SET Approval_Status = 'Rejected'
         WHERE Detail_ID = ? AND Approval_Status = 'Pending'`,
@@ -575,7 +599,7 @@ export async function returnBookCopyTransaction(
 
     // 4. If returned late, create FINE record (RM 0.50/day, Rule 6)
     if (overdueDays > 0 && fineAmount > 0) {
-      await conn.execute(
+      await connection.execute(
         `INSERT INTO FINE (Detail_ID, Fine_Amount, Fine_Date, Payment_Status)
          VALUES (?, ?, CURDATE(), 'Unpaid')
          ON DUPLICATE KEY UPDATE Fine_Amount = VALUES(Fine_Amount), Fine_Date = CURDATE()`,
@@ -584,16 +608,18 @@ export async function returnBookCopyTransaction(
     }
 
     // 5. If all copies in this BORROWING are now returned, mark header Returned
-    const [remaining] = await conn.execute<(RowDataPacket & { cnt: number })[]>(
-      `SELECT COUNT(*) AS cnt
+    const [remainingRows] = await connection.execute<
+      (RowDataPacket & { unreturned_count: number })[]
+    >(
+      `SELECT COUNT(*) AS unreturned_count
          FROM BORROWING_DETAIL
         WHERE Borrowing_ID = ? AND Return_Date IS NULL`,
       [item.Borrowing_ID]
     )
 
-    const borrowingCompleted = Number(remaining[0]?.cnt ?? 0) === 0
+    const borrowingCompleted = Number(remainingRows[0]?.unreturned_count ?? 0) === 0
     if (borrowingCompleted) {
-      await conn.execute(
+      await connection.execute(
         `UPDATE BORROWING SET Borrowing_Status = 'Returned' WHERE Borrowing_ID = ?`,
         [item.Borrowing_ID]
       )

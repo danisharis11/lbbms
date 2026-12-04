@@ -1,9 +1,9 @@
-import { requireUser } from "@/features/auth/dal/session"
+import { requireUser } from "@/features/auth/session"
 import {
   getCatalogBooks,
   getCategoriesWithCounts,
-} from "@/features/catalog/dal/catalog.queries"
-import { getMemberEligibility } from "@/features/borrowing/dal/borrowing.queries"
+} from "@/features/catalog/queries/catalog.queries"
+import { getMemberEligibility } from "@/features/borrowing/queries/borrowing.queries"
 import { MemberCatalogBrowser } from "@/features/catalog/components/member-catalog-browser"
 
 export default async function MemberCatalogPage() {

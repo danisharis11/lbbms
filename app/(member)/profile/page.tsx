@@ -1,4 +1,4 @@
-import { requireUser } from "@/features/auth/dal/session"
+import { requireUser } from "@/features/auth/session"
 import { ProfileForms } from "@/features/auth/components/profile-forms"
 
 export default async function ProfilePage() {

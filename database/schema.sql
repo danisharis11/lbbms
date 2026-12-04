@@ -179,11 +179,11 @@ BEGIN
     -- Business Rule 7: Single Active Borrowing Loan per Copy
     SELECT COUNT(*)
       INTO v_active_copy_loans
-      FROM BORROWING_DETAIL bd
-      INNER JOIN BORROWING b ON bd.Borrowing_ID = b.Borrowing_ID
-     WHERE bd.Copy_ID = NEW.Copy_ID
-       AND b.Borrowing_Status = 'Approved'
-       AND bd.Return_Date IS NULL;
+      FROM BORROWING_DETAIL
+      INNER JOIN BORROWING ON BORROWING_DETAIL.Borrowing_ID = BORROWING.Borrowing_ID
+     WHERE BORROWING_DETAIL.Copy_ID = NEW.Copy_ID
+       AND BORROWING.Borrowing_Status = 'Approved'
+       AND BORROWING_DETAIL.Return_Date IS NULL;
 
     IF v_active_copy_loans > 0 THEN
       SIGNAL SQLSTATE '45000'
@@ -193,12 +193,12 @@ BEGIN
     -- Business Rule 1: Maximum Borrowing Limit (3 active + pending copies per user)
     SELECT COUNT(*)
       INTO v_user_active_and_pending
-      FROM BORROWING_DETAIL bd
-      INNER JOIN BORROWING b ON bd.Borrowing_ID = b.Borrowing_ID
-     WHERE b.User_ID = v_user_id
+      FROM BORROWING_DETAIL
+      INNER JOIN BORROWING ON BORROWING_DETAIL.Borrowing_ID = BORROWING.Borrowing_ID
+     WHERE BORROWING.User_ID = v_user_id
        AND (
-         b.Borrowing_Status = 'Pending'
-         OR (b.Borrowing_Status = 'Approved' AND bd.Return_Date IS NULL)
+         BORROWING.Borrowing_Status = 'Pending'
+         OR (BORROWING.Borrowing_Status = 'Approved' AND BORROWING_DETAIL.Return_Date IS NULL)
        );
 
     IF v_user_active_and_pending >= 3 THEN

@@ -159,30 +159,30 @@ export function AdminShell({ user, children }: AdminShellProps) {
         <SidebarRail />
       </Sidebar>
 
-      <SidebarInset>
+      <SidebarInset className="min-w-0 overflow-x-clip">
         <header className="sticky top-0 z-30 flex h-13 shrink-0 items-center justify-between gap-2 border-b bg-card/90 px-4 backdrop-blur-md">
-          <div className="flex items-center gap-2">
-            <SidebarTrigger className="-ml-1" />
-            <Separator orientation="vertical" className="mr-1 h-4" />
-            <Breadcrumb>
-              <BreadcrumbList>
-                <BreadcrumbItem className="hidden sm:block">
+          <div className="flex min-w-0 items-center gap-2">
+            <SidebarTrigger className="-ml-1 shrink-0" />
+            <Separator orientation="vertical" className="mr-1 h-4 shrink-0" />
+            <Breadcrumb className="min-w-0">
+              <BreadcrumbList className="flex-nowrap">
+                <BreadcrumbItem className="hidden shrink-0 sm:block">
                   <BreadcrumbLink render={<Link href="/admin" />}>
                     Library Admin
                   </BreadcrumbLink>
                 </BreadcrumbItem>
                 {pathname !== "/admin" ? (
                   <>
-                    <BreadcrumbSeparator className="hidden sm:block" />
-                    <BreadcrumbItem>
-                      <BreadcrumbPage>{pageTitle}</BreadcrumbPage>
+                    <BreadcrumbSeparator className="hidden shrink-0 sm:block" />
+                    <BreadcrumbItem className="min-w-0">
+                      <BreadcrumbPage className="truncate">{pageTitle}</BreadcrumbPage>
                     </BreadcrumbItem>
                   </>
                 ) : (
                   <>
-                    <BreadcrumbSeparator className="hidden sm:block" />
-                    <BreadcrumbItem>
-                      <BreadcrumbPage>Overview</BreadcrumbPage>
+                    <BreadcrumbSeparator className="hidden shrink-0 sm:block" />
+                    <BreadcrumbItem className="min-w-0">
+                      <BreadcrumbPage className="truncate">Overview</BreadcrumbPage>
                     </BreadcrumbItem>
                   </>
                 )}
@@ -190,12 +190,12 @@ export function AdminShell({ user, children }: AdminShellProps) {
             </Breadcrumb>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <ThemeToggle />
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6">{children}</main>
+        <div className="min-w-0 flex-1 p-4 sm:p-6">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   )

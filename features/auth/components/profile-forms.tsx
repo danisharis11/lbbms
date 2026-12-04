@@ -39,36 +39,40 @@ export function ProfileForms({ user }: ProfileFormsProps) {
   const [pwdPending, setPwdPending] = React.useState(false)
   const [pwdErrors, setPwdErrors] = React.useState<Record<string, string[]>>({})
 
-  async function handleProfileSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
+  async function handleProfileSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
     setProfileErrors({})
     setProfilePending(true)
     try {
-      const res = await updateProfileAction({ fullName, contactNumber })
-      if (!res.ok) {
-        toast.error(res.error)
-        if (res.fieldErrors) setProfileErrors(res.fieldErrors)
+      const result = await updateProfileAction({ fullName, contactNumber })
+      if (!result.ok) {
+        toast.error(result.error)
+        if (result.fieldErrors) setProfileErrors(result.fieldErrors)
         return
       }
-      toast.success(res.message ?? "Profile saved.")
+      toast.success(result.message ?? "Profile saved.")
+    } catch {
+      toast.error("Unable to update profile. Please try again.")
     } finally {
       setProfilePending(false)
     }
   }
 
-  async function handlePasswordSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
+  async function handlePasswordSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
     setPwdErrors({})
     setPwdPending(true)
     try {
-      const res = await changePasswordAction(passwords)
-      if (!res.ok) {
-        toast.error(res.error)
-        if (res.fieldErrors) setPwdErrors(res.fieldErrors)
+      const result = await changePasswordAction(passwords)
+      if (!result.ok) {
+        toast.error(result.error)
+        if (result.fieldErrors) setPwdErrors(result.fieldErrors)
         return
       }
-      toast.success(res.message ?? "Password changed.")
+      toast.success(result.message ?? "Password changed.")
       setPasswords({ currentPassword: "", newPassword: "", confirmPassword: "" })
+    } catch {
+      toast.error("Unable to update password. Please try again.")
     } finally {
       setPwdPending(false)
     }
@@ -147,8 +151,11 @@ export function ProfileForms({ user }: ProfileFormsProps) {
                 type="password"
                 required
                 value={passwords.currentPassword}
-                onChange={(e) =>
-                  setPasswords((p) => ({ ...p, currentPassword: e.target.value }))
+                onChange={(event) =>
+                  setPasswords((previous) => ({
+                    ...previous,
+                    currentPassword: event.target.value,
+                  }))
                 }
               />
               {pwdErrors.currentPassword?.[0] ? (
@@ -165,8 +172,11 @@ export function ProfileForms({ user }: ProfileFormsProps) {
                 type="password"
                 required
                 value={passwords.newPassword}
-                onChange={(e) =>
-                  setPasswords((p) => ({ ...p, newPassword: e.target.value }))
+                onChange={(event) =>
+                  setPasswords((previous) => ({
+                    ...previous,
+                    newPassword: event.target.value,
+                  }))
                 }
               />
               {pwdErrors.newPassword?.[0] ? (
@@ -181,8 +191,11 @@ export function ProfileForms({ user }: ProfileFormsProps) {
                 type="password"
                 required
                 value={passwords.confirmPassword}
-                onChange={(e) =>
-                  setPasswords((p) => ({ ...p, confirmPassword: e.target.value }))
+                onChange={(event) =>
+                  setPasswords((previous) => ({
+                    ...previous,
+                    confirmPassword: event.target.value,
+                  }))
                 }
               />
               {pwdErrors.confirmPassword?.[0] ? (

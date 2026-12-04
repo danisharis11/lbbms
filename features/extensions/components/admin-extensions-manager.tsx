@@ -48,29 +48,29 @@ export function AdminExtensionsManager({ requests }: AdminExtensionsManagerProps
   const [submitting, setSubmitting] = React.useState(false)
 
   const filtered = React.useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (!q) return requests
+    const searchQuery = search.trim().toLowerCase()
+    if (!searchQuery) return requests
     return requests.filter(
-      (r) =>
-        r.memberName.toLowerCase().includes(q) ||
-        r.memberEmail.toLowerCase().includes(q) ||
-        r.bookTitle.toLowerCase().includes(q) ||
-        r.isbn.toLowerCase().includes(q) ||
-        String(r.extensionId).includes(q) ||
-        String(r.copyId).includes(q)
+      (request) =>
+        request.memberName.toLowerCase().includes(searchQuery) ||
+        request.memberEmail.toLowerCase().includes(searchQuery) ||
+        request.bookTitle.toLowerCase().includes(searchQuery) ||
+        request.isbn.toLowerCase().includes(searchQuery) ||
+        String(request.extensionId).includes(searchQuery) ||
+        String(request.copyId).includes(searchQuery)
     )
   }, [requests, search])
 
   const pendingList = React.useMemo(
-    () => filtered.filter((r) => r.approvalStatus === "Pending"),
+    () => filtered.filter((request) => request.approvalStatus === "Pending"),
     [filtered]
   )
   const approvedList = React.useMemo(
-    () => filtered.filter((r) => r.approvalStatus === "Approved"),
+    () => filtered.filter((request) => request.approvalStatus === "Approved"),
     [filtered]
   )
   const rejectedList = React.useMemo(
-    () => filtered.filter((r) => r.approvalStatus === "Rejected"),
+    () => filtered.filter((request) => request.approvalStatus === "Rejected"),
     [filtered]
   )
 
@@ -78,20 +78,25 @@ export function AdminExtensionsManager({ requests }: AdminExtensionsManagerProps
     if (!confirmState.record) return
     setSubmitting(true)
     const { action, record } = confirmState
-    const res =
-      action === "approve"
-        ? await approveExtensionAction(record.extensionId)
-        : await rejectExtensionAction(record.extensionId)
-    setSubmitting(false)
+    try {
+      const result =
+        action === "approve"
+          ? await approveExtensionAction(record.extensionId)
+          : await rejectExtensionAction(record.extensionId)
 
-    if (!res.ok) {
-      toast.error(res.error)
-      return
+      if (!result.ok) {
+        toast.error(result.error)
+        return
+      }
+
+      toast.success(result.message ?? "Extension request updated.")
+      setConfirmState({ open: false, action: "approve", record: null })
+      router.refresh()
+    } catch {
+      toast.error("Unable to process extension request. Please try again.")
+    } finally {
+      setSubmitting(false)
     }
-
-    toast.success(res.message ?? "Extension request updated.")
-    setConfirmState({ open: false, action: "approve", record: null })
-    router.refresh()
   }
 
   function renderTable(items: ExtensionRequestRecord[], emptyTitle: string, emptyDescription: string) {
@@ -110,13 +115,11 @@ export function AdminExtensionsManager({ requests }: AdminExtensionsManagerProps
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-20">Req ID</TableHead>
+              <TableHead>Request</TableHead>
               <TableHead>Member</TableHead>
               <TableHead>Book &amp; Copy</TableHead>
-              <TableHead>Requested On</TableHead>
               <TableHead>Due Date Change</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Reviewed By</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -129,27 +132,37 @@ export function AdminExtensionsManager({ requests }: AdminExtensionsManagerProps
 
               return (
                 <TableRow key={item.extensionId}>
-                  <TableCell className="font-mono text-xs font-medium">
-                    #EXT-{item.extensionId}
-                  </TableCell>
                   <TableCell>
-                    <div className="font-medium text-foreground">{item.memberName}</div>
-                    <div className="font-mono text-[11px] text-muted-foreground">
+                    <div className="font-mono text-xs font-semibold">
+                      #EXT-{item.extensionId}
+                    </div>
+                    <div className="text-[11px] tabular-nums text-muted-foreground">
+                      {formatDateMY(item.requestDate)}
+                    </div>
+                  </TableCell>
+                  <TableCell className="min-w-36 max-w-48 whitespace-normal">
+                    <div className="leading-snug font-medium break-words text-foreground">
+                      {item.memberName}
+                    </div>
+                    <div
+                      className="truncate font-mono text-[11px] text-muted-foreground"
+                      title={item.memberEmail}
+                    >
                       {item.memberEmail}
                     </div>
                   </TableCell>
-                  <TableCell>
-                    <div className="max-w-xs truncate font-medium" title={item.bookTitle}>
+                  <TableCell className="min-w-44 max-w-60 whitespace-normal">
+                    <div
+                      className="line-clamp-2 leading-snug font-medium"
+                      title={item.bookTitle}
+                    >
                       {item.bookTitle}
                     </div>
                     <div className="font-mono text-[11px] text-muted-foreground">
                       Copy #{item.copyId} · Loan #{item.borrowingId}
                     </div>
                   </TableCell>
-                  <TableCell className="tabular-nums text-xs text-muted-foreground">
-                    {formatDateMY(item.requestDate)}
-                  </TableCell>
-                  <TableCell>
+                  <TableCell className="min-w-36 whitespace-normal">
                     <div className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
                       {item.approvalStatus === "Approved" ? (
                         <span className="font-semibold text-success">
@@ -160,7 +173,7 @@ export function AdminExtensionsManager({ requests }: AdminExtensionsManagerProps
                           <span className="text-muted-foreground">
                             {formatDateMY(item.currentDueDate)}
                           </span>
-                          <ArrowRightIcon className="size-3 text-muted-foreground" />
+                          <ArrowRightIcon className="size-3 shrink-0 text-muted-foreground" />
                           <span className="font-semibold text-foreground">
                             {formatDateMY(item.requestedDueDate)}
                           </span>
@@ -178,15 +191,17 @@ export function AdminExtensionsManager({ requests }: AdminExtensionsManagerProps
                       </div>
                     ) : null}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="whitespace-normal">
                     <StatusBadge status={item.approvalStatus} />
+                    {item.adminName ? (
+                      <div className="mt-0.5 text-[11px] text-muted-foreground">
+                        By {item.adminName}
+                      </div>
+                    ) : null}
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
-                    {item.adminName ?? "—"}
-                  </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="whitespace-normal text-right">
                     {item.approvalStatus === "Pending" ? (
-                      <div className="flex justify-end gap-1.5">
+                      <div className="flex flex-wrap justify-end gap-1.5">
                         <Button
                           size="xs"
                           onClick={() =>
@@ -223,14 +238,14 @@ export function AdminExtensionsManager({ requests }: AdminExtensionsManagerProps
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight">Extension Requests</h1>
           <p className="text-sm text-muted-foreground">
             Review member due-date extension requests (up to +7 days). Approving automatically updates{" "}
             <code className="font-mono text-xs">BORROWING_DETAIL.Due_Date</code>.
           </p>
         </div>
-        <div className="relative w-full sm:w-72">
+        <div className="relative w-full shrink-0 sm:w-64 lg:w-72">
           <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}

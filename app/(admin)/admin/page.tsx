@@ -8,7 +8,8 @@ import {
   UsersIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react/dist/ssr"
-import { getAdminDashboardOverview } from "@/features/reports/dal/reports.queries"
+import { requireAdmin } from "@/features/auth/session"
+import { getAdminDashboardOverview } from "@/features/reports/queries/reports.queries"
 import { formatDateMY, formatRM } from "@/lib/format"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
@@ -22,6 +23,7 @@ import {
 import { Progress } from "@/components/ui/progress"
 
 export default async function AdminOverviewPage() {
+  await requireAdmin()
   const {
     stats,
     recentPendingBorrowings,
@@ -33,14 +35,14 @@ export default async function AdminOverviewPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight">Library Overview</h1>
           <p className="text-sm text-muted-foreground">
             Real-time operational snapshot across inventory, borrowing approvals, extensions, and
             fines.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
           <Button size="sm" variant="outline" render={<Link href="/admin/books" />}>
             <BooksIcon className="size-4" />
             Manage Catalog
@@ -167,11 +169,11 @@ export default async function AdminOverviewPage() {
         {/* Pending Borrowing Queue */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
-            <div>
+            <div className="min-w-0">
               <CardTitle className="text-base">Pending Borrowing Queue</CardTitle>
               <CardDescription>Requests awaiting approval &amp; copy checkout</CardDescription>
             </div>
-            <Button size="xs" variant="ghost" render={<Link href="/admin/borrowings" />}>
+            <Button size="xs" variant="ghost" className="shrink-0" render={<Link href="/admin/borrowings" />}>
               View all
               <ArrowRightIcon className="size-3.5" />
             </Button>
@@ -215,11 +217,11 @@ export default async function AdminOverviewPage() {
         {/* Urgent Overdue Books */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
-            <div>
+            <div className="min-w-0">
               <CardTitle className="text-base">Urgent Overdue Copies</CardTitle>
               <CardDescription>Active loans accruing RM 0.50/day fine</CardDescription>
             </div>
-            <Button size="xs" variant="ghost" render={<Link href="/admin/fines" />}>
+            <Button size="xs" variant="ghost" className="shrink-0" render={<Link href="/admin/fines" />}>
               Manage fines
               <ArrowRightIcon className="size-3.5" />
             </Button>
@@ -263,11 +265,11 @@ export default async function AdminOverviewPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
-            <div>
+            <div className="min-w-0">
               <CardTitle className="text-base">Pending Extension Requests</CardTitle>
               <CardDescription>Member requests to extend current due dates</CardDescription>
             </div>
-            <Button size="xs" variant="ghost" render={<Link href="/admin/extensions" />}>
+            <Button size="xs" variant="ghost" className="shrink-0" render={<Link href="/admin/extensions" />}>
               Review all
               <ArrowRightIcon className="size-3.5" />
             </Button>
@@ -307,11 +309,11 @@ export default async function AdminOverviewPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
-            <div>
+            <div className="min-w-0">
               <CardTitle className="text-base">Catalog Availability by Category</CardTitle>
               <CardDescription>Live copy circulation across categories</CardDescription>
             </div>
-            <Button size="xs" variant="ghost" render={<Link href="/admin/reports" />}>
+            <Button size="xs" variant="ghost" className="shrink-0" render={<Link href="/admin/reports" />}>
               Full report
               <ArrowRightIcon className="size-3.5" />
             </Button>
@@ -324,7 +326,7 @@ export default async function AdminOverviewPage() {
                   : 0
               return (
                 <div key={cat.categoryId} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
                     <span className="font-medium">{cat.categoryName}</span>
                     <span className="font-mono text-muted-foreground tabular-nums">
                       {cat.availableCopies}/{cat.totalCopies} available ({cat.titleCount} titles)
