@@ -156,7 +156,7 @@ export function LoginForm({ nextPath }: LoginFormProps) {
       </Card>
 
       {/* Quick Demo Fill Panel for BIT20803 Presentation */}
-      <Card size="sm" className="bg-muted/30">
+      {/* <Card size="sm" className="bg-muted/30">
         <CardHeader className="pb-2">
           <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Demo Accounts (Quick Fill)
@@ -192,7 +192,7 @@ export function LoginForm({ nextPath }: LoginFormProps) {
             </button>
           ))}
         </CardContent>
-      </Card>
+      </Card> */}
     </div>
   )
 }
